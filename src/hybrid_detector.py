@@ -106,71 +106,9 @@ class HybridNIDS:
             )
 
         print("Hybrid NIDS loaded successfully.")
-            raise FileNotFoundError(f"Isolation Forest not found: {IF_PATH}")
-
-        print("Loading Random Forest...")
-        rf_data = joblib.load(RF_PATH)
-        self.rf_model = rf_data["model"]
-        self.feature_columns = rf_data["feature_columns"]
-        self.medians = pd.Series(rf_data["medians"])
-        self._validate_artifact_schema("Random Forest", self.feature_columns)
-        self._validate_feature_count("Random Forest", self.rf_model, self.feature_columns)
-
-        print("Loading Isolation Forest...")
-        if_data = joblib.load(IF_PATH)
-        self.if_model = if_data["model"]
-        self.if_scaler = if_data["scaler"]
-        self.if_feature_columns = list(if_data["feature_columns"])
-        self.if_medians = pd.Series(if_data["medians"])
-        self._validate_artifact_schema("Isolation Forest", self.if_feature_columns)
-        self._validate_feature_count("Isolation Forest scaler", self.if_scaler, self.if_feature_columns)
-        self._validate_feature_count("Isolation Forest", self.if_model, self.if_feature_columns)
-        if self.if_feature_columns != list(self.feature_columns):
-            raise ValueError(
-                "Isolation Forest feature order differs from Random Forest; "
-                "separate feature alignment is required."
-            )
-
-        self.generalized_model = None
-        self.generalized_imputer = None
-        self.generalized_feature_columns = []
-        self.generalized_threshold = None
-        self.source_burst_threshold = None
-        if GENERALIZED_PATH.exists():
-            print("Loading cross-capture attack model...")
-            generalized_data = joblib.load(GENERALIZED_PATH)
-            self.generalized_model = generalized_data["model"]
-            self.generalized_imputer = generalized_data["imputer"]
-            self.generalized_feature_columns = list(generalized_data["feature_columns"])
-            self._validate_artifact_schema(
-                "Learned binary classifier", self.generalized_feature_columns
-            )
-            self._validate_feature_count(
-                "Learned binary classifier", self.generalized_model,
-                self.generalized_feature_columns,
-            )
-            self._validate_feature_count(
-                "Learned binary classifier imputer", self.generalized_imputer,
-                self.generalized_feature_columns,
-            )
-            self.generalized_threshold = float(
-                generalized_data["decision_threshold"]
-            )
-            burst_threshold = generalized_data.get("source_burst_threshold")
-            self.source_burst_threshold = (
-                int(burst_threshold) if burst_threshold is not None else None
-            )
-
-        print("Hybrid NIDS loaded successfully.")
-
-
 
     @property
     def generalized_model_ready(self):
-        return (
-            self.generalized_model is not None
-            and self.generalized_threshold is not None
-        )
         return (
             self.generalized_model is not None
             and self.generalized_threshold is not None
