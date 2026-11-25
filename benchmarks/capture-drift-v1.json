@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "version": "netra-capture-drift-v1",
+  "reference": {
+    "dataset_version": "cicids2017-sample-v1",
+    "split_version": "cicids2017-capture-split-v1",
+    "manifest_sha256": "a9f703ce28fe067518e232d8f31f8e889ad55775370b71fb5b793e2137d06262",
+    "training_rows": 93323
+  },
+  "features": [
+    {
+      "name": "Flow Duration",
+      "boundaries": [
+        210.0,
+        146754.0,
+        12066567.5,
+        98752844.3,
+        117564708.6
+      ],
+      "counts": [
+        23312,
+        23348,
+        23330,
+        13998,
+        8398,
+        934
+      ]
+    },
+    {
+      "name": "Flow Packets/s",
+      "boundaries": [
+        0.77964160825,
+        32.5653342,
+        16877.63713,
+        48780.4878,
+        1500000.0
+      ],
+      "counts": [
+        23311,
+        23310,
+        23295,
+        13963,
+        8428,
+        937
+      ]
+    },
+    {
+      "name": "Total Fwd Packets",
+      "boundaries": [
+        2.0,
+        7.0,
+        14.0,
+        40.0
+      ],
+      "counts": [
+        16322,
+        48483,
+        18290,
+        9277,
+        951
+      ]
+    },
+    {
+      "name": "Total Backward Packets",
+      "boundaries": [
+        1.0,
+        2.0,
+        5.0,
+        15.0,
+        46.0
+      ],
+      "counts": [
+        17888,
+        23154,
+        26651,
+        14667,
+        10028,
+        935
+      ]
+    }
+  ]
+}

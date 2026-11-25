@@ -28,24 +28,18 @@ warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from src.flow_contract import normalize_flow_labels, read_flow_csv  # noqa: E402
 from src.hybrid_detector import HybridNIDS  # noqa: E402
 from src.pcap_converter import convert_pcap_to_csv, normalize_flow_columns  # noqa: E402
 
+
 def clean_label(value):
-    """Normalise labels; CIC's 'Web Attack <odd dash> X' often arrives garbled."""
-    text = str(value).strip()
-    if text.lower().startswith("web attack"):
-        for key, name in (("brute", "Brute Force"), ("sql", "Sql Injection"), ("xss", "XSS")):
-            if key in text.lower():
-                return f"Web Attack \u2013 {name}"
-    return text
+    """Return the canonical label for callers using the scalar interface."""
+    return normalize_flow_labels([value]).iloc[0]
 
 
 def read_csv_any_encoding(path):
-    try:
-        return pd.read_csv(path, low_memory=False)
-    except UnicodeDecodeError:
-        return pd.read_csv(path, encoding="latin-1", low_memory=False)
+    return read_flow_csv(path, low_memory=False)
 
 
 def load_labelled(args, detector):
@@ -53,14 +47,17 @@ def load_labelled(args, detector):
     notes = []
     if args.csv:
         df = read_csv_any_encoding(args.csv)
-        df.columns = df.columns.str.strip()
-        lab = next((c for c in df.columns if c.lower() == "label"), None)
-        if lab is None:
-            sys.exit("The CSV has no Label column, so accuracy cannot be computed.")
         df = normalize_flow_columns(df, detector.feature_columns, convert_time_units=False)
-        df["Label"] = df[lab].map(clean_label)
-        df = df[~df["Label"].str.lower().isin(["", "nan"])].reset_index(drop=True)
+        if "Label" not in df.columns:
+            sys.exit("The CSV has no Label column, so accuracy cannot be computed.")
+        df["Label"] = normalize_flow_labels(df["Label"])
+        excluded = df["Label"].isna().sum()
+        df = df.dropna(subset=["Label"]).reset_index(drop=True)
+        if df.empty:
+            sys.exit("The CSV has no usable labels, so accuracy cannot be computed.")
         notes.append(f"Input: {Path(args.csv).name} (labels from the file's Label column)")
+        if excluded:
+            notes.append(f"Rows excluded for a missing label: {excluded:,}.")
         if "sample" in Path(args.csv).name.lower():
             notes.append("This looks like a down-sampled file: the models were trained on data "
                          "like this, so scores are optimistic, and the behavioral rule needs "
@@ -121,12 +118,14 @@ def main():
     print("Loading models...")
     det = HybridNIDS()
     df, notes = load_labelled(args, det)
-    truth = df["Label"].astype(str).str.upper().ne("BENIGN").to_numpy()
+    truth = df["Label"].ne("BENIGN").to_numpy(dtype=bool)
     print(f"Running detectors on {len(df):,} flows "
           f"({int(truth.sum()):,} attacks, {int((~truth).sum()):,} benign)...")
     res = det.predict(df)
 
-    rf_attack = res["predicted_class"].astype(str).str.upper().ne("BENIGN").to_numpy()
+    rf_labels = normalize_flow_labels(res["predicted_class"])
+    rf_attack = rf_labels.ne("BENIGN").fillna(False).to_numpy(dtype=bool)
+    rf_predictions = rf_labels.fillna("").to_numpy()
     rule = (res["is_source_burst_alert"] | res["is_high_rate_multiport_activity"]
             | res["is_target_flood_activity"]).to_numpy()
     skip_rule = any("down-sampled" in n for n in notes)
@@ -149,10 +148,9 @@ def main():
         show[c] = table[c].map(lambda x: "n/a" if pd.isna(x) else f"{x:.1%}")
 
     # Random Forest multi-class accuracy on classes it was trained on.
-    classes = set(map(str, det.rf_model.classes_))
+    classes = set(normalize_flow_labels(det.rf_model.classes_).dropna())
     supported = df["Label"].isin(classes).to_numpy()
-    rf_multi = float((res["predicted_class"].astype(str).to_numpy()[supported]
-                      == df["Label"].to_numpy()[supported]).mean()) if supported.any() else float("nan")
+    rf_multi = float((rf_predictions[supported] == df["Label"].to_numpy()[supported]).mean()) if supported.any() else float("nan")
     unsupported = df.loc[~supported, "Label"].value_counts()
 
     per_class = []
@@ -160,7 +158,7 @@ def main():
         idx = grp.index.to_numpy()
         per_class.append({
             "Label": label, "flows": len(idx),
-            "RF predicts exact class": f"{(res['predicted_class'].astype(str).to_numpy()[idx] == label).mean():.1%}"
+            "RF predicts exact class": f"{(rf_predictions[idx] == label).mean():.1%}"
                                        if label in classes else "not a trained class",
             "RF flags as any attack": f"{rf_attack[idx].mean():.1%}",
             "binary classifier": f"{res['is_binary_classifier_attack'].to_numpy()[idx].mean():.1%}",

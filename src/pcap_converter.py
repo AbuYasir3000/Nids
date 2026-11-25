@@ -6,6 +6,11 @@ import tempfile
 
 import pandas as pd
 
+if __package__:
+    from .flow_contract import PACKET_COUNT_FEATURES, normalize_packet_counts
+else:
+    from flow_contract import PACKET_COUNT_FEATURES, normalize_packet_counts
+
 
 CONVERSION_TIMEOUT_SECONDS = 4 * 60 * 60
 _PCAP_MAGICS = {
@@ -25,6 +30,7 @@ _FEATURE_ALIASES = {
     "dst_ip": "Destination IP",
     "src_port": "Source Port",
     "dst_port": "Destination Port",
+    "flow_id": "Flow ID",
     "tot_fwd_pkts": "Total Fwd Packets",
     "tot_bwd_pkts": "Total Backward Packets",
     "totlen_fwd_pkts": "Total Length of Fwd Packets",
@@ -54,7 +60,7 @@ _FEATURE_ALIASES = {
     "fwd_urg_flags": "Fwd URG Flags",
     "bwd_urg_flags": "Bwd URG Flags",
     "fwd_header_len": "Fwd Header Length",
-    "fwd_header_len.1": "Fwd Header Length",
+    "fwd_header_len.1": "Fwd Header Length.1",
     "bwd_header_len": "Bwd Header Length",
     "fwd_pkts_s": "Fwd Packets/s",
     "bwd_pkts_s": "Bwd Packets/s",
@@ -100,6 +106,17 @@ _FEATURE_ALIASES = {
     "cwr_flag_count": "CWE Flag Count",
 }
 
+_TEXT_HEADERS = {"Flow ID", "Source IP", "Destination IP", "Timestamp", "Label"}
+_CANONICAL_HEADERS = {
+    name.casefold(): name
+    for name in {*_FEATURE_ALIASES.values(), *_TEXT_HEADERS, "Protocol"}
+}
+
+
+def _flow_header_lookup(key, lookup):
+    # Java CICFlowMeter uses display forms like "Tot Fwd Pkts" and "Flow Byts/s".
+    return lookup.get(key) or _FEATURE_ALIASES.get(key.replace(" ", "_").replace("/", "_"))
+
 _SECOND_TO_MICROSECOND_FEATURES = (
     "Flow Duration",
     "Flow IAT Mean", "Flow IAT Std", "Flow IAT Max", "Flow IAT Min",
@@ -110,52 +127,91 @@ _SECOND_TO_MICROSECOND_FEATURES = (
 )
 
 
-def normalize_flow_columns(data, expected_columns=(), convert_time_units=True):
-    """Map CICFlowMeter fields to model headers and normalize its time units.
+def _equivalent_columns(left, right, *, numeric):
+    equal = left.eq(right).fillna(False) | (left.isna() & right.isna())
+    if equal.all() or not numeric:
+        return bool(equal.all())
+    # CSV inference may give the same numeric field different dtypes.
+    # The conversion cannot turn two different invalid strings into a match.
+    a = pd.to_numeric(left[~equal], errors="coerce")
+    b = pd.to_numeric(right[~equal], errors="coerce")
+    return bool((a.notna() & b.notna() & a.eq(b).fillna(False)).all())
 
-    Python CICFlowMeter reports duration/IAT/active/idle values in seconds;
-    CIC-IDS2017 model features use microseconds. Set ``convert_time_units`` to
-    false for CIC CSV input, which already uses the training units.
+
+def normalize_flow_columns(data, expected_columns=(), convert_time_units=True):
+    """Resolve verified aliases and validate duplicate representations.
+
+    The flag describes the input's units, independently of its header names.
+    Set it for Python CICFlowMeter output (seconds) and leave it off for
+    CIC-IDS flow CSVs (microseconds). Packet and byte rates stay per second.
     """
     if not isinstance(data, pd.DataFrame):
         raise TypeError("Flow data must be a pandas DataFrame.")
-    rename = {}
-    expected_by_key = {
-        str(name).strip().casefold(): str(name) for name in expected_columns
+    expected_names = tuple(str(name).strip() for name in expected_columns)
+    lookup = {
+        **{name.casefold(): name for name in expected_names},
+        **_CANONICAL_HEADERS,
+        **_FEATURE_ALIASES,
     }
-    for column in data.columns:
-        key = str(column).strip().casefold()
-        target = _FEATURE_ALIASES.get(key)
+    headers = [str(name).strip() for name in data.columns]
+    keys = {name.casefold() for name in headers}
+    groups = {}
+    for index, header in enumerate(headers):
+        key = header.casefold()
+        target = _flow_header_lookup(key, lookup)
         if target is None:
-            target = expected_by_key.get(key)
-        target_present = target and any(
-            str(candidate).strip() == target
-            for candidate in data.columns
-            if candidate != column
+            base, separator, duplicate = key.rpartition(".")
+            base = base.rstrip()
+            # pandas appends .N when a CSV repeats a header. Resolve those
+            # copies only when the corresponding known base header exists.
+            if (
+                separator and duplicate.isascii() and duplicate.isdecimal()
+                and not duplicate.startswith("0") and base in keys
+            ):
+                target = _flow_header_lookup(base, lookup)
+        groups.setdefault(target if target is not None else header, []).append(index)
+
+    numeric_headers = set(lookup.values()) - _TEXT_HEADERS
+    selected = []
+    for target, positions in groups.items():
+        # Keep the source data from the canonical header when available.
+        preferred = min(
+            positions,
+            key=lambda index: (
+                data.columns[index] != target,
+                headers[index].casefold() != target.casefold(),
+            ),
         )
-        if target and not target_present:
-            rename[column] = target
-    normalized = data.rename(columns=rename).copy()
+        for index in positions:
+            if index == preferred:
+                continue
+            left, right = data.iloc[:, preferred], data.iloc[:, index]
+            equivalent = _equivalent_columns(left, right, numeric=target in numeric_headers)
+            if equivalent and target in PACKET_COUNT_FEATURES:
+                equivalent = normalize_packet_counts(left).equals(normalize_packet_counts(right))
+            if not equivalent:
+                raise ValueError(
+                    f"Conflicting flow columns for {target!r}: "
+                    f"{data.columns[preferred]!r} and {data.columns[index]!r}."
+                )
+        selected.append(preferred)
+    normalized = data.iloc[:, selected].copy()
+    normalized.columns = list(groups)
 
-    # The CIC-IDS CSV header contains a duplicate of Fwd Header Length.
-    # The local training data confirms the two columns are identical.
-    if (
-        convert_time_units
-        and "Fwd Header Length.1" in normalized.columns
-        and "Fwd Header Length" not in normalized.columns
-    ):
-        normalized = normalized.rename(columns={"Fwd Header Length.1": "Fwd Header Length"})
-    expected_names = set(map(str, expected_columns))
-    if (
-        convert_time_units
-        and "Fwd Header Length.1" in expected_names
-        and "Fwd Header Length" in normalized.columns
-        and "Fwd Header Length.1" not in normalized.columns
-    ):
-        # CIC-IDS2017 stores this exact duplicate header feature twice; Python
-        # CICFlowMeter emits it once. The local training CSV was verified equal.
-        normalized["Fwd Header Length.1"] = normalized["Fwd Header Length"]
-
+    # CIC-IDS records this field twice. The model may require both names,
+    # while a converter or an exported flow CSV may carry only one copy.
+    base = "Fwd Header Length"
+    duplicate = "Fwd Header Length.1"
+    if duplicate in normalized.columns:
+        if base not in normalized.columns:
+            normalized[base] = normalized[duplicate]
+        elif not _equivalent_columns(normalized[base], normalized[duplicate], numeric=True):
+            raise ValueError(f"Conflicting flow columns for {base!r}: the CIC duplicate differs.")
+    elif duplicate in expected_names and base in normalized.columns:
+        normalized[duplicate] = normalized[base]
+    for column in PACKET_COUNT_FEATURES:
+        if column in normalized.columns:
+            normalized[column] = normalize_packet_counts(normalized[column])
     if convert_time_units:
         for column in _SECOND_TO_MICROSECOND_FEATURES:
             if column in normalized.columns:
@@ -230,7 +286,7 @@ def convert_pcap_to_csv(input_path, output_path):
         from . import cic_compat
     except ImportError:
         import cic_compat
-    # Report payload-byte lengths and TCP header lengths like CIC-IDS2017.
+    # Align packet measurements and timestamps with the shared flow schema.
     cic_compat.apply()
 
     input_path = Path(input_path).resolve()

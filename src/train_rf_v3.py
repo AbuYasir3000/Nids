@@ -3,8 +3,8 @@
     python src/train_rf_v3.py --sample cicids2017_sample_ids2017.csv.gz ^
         --flows flows.csv --scanner-ip 192.168.2.5 --udplag udplag_sample.csv.gz
 
-UDPLag rows are split by time: everything before --cutoff trains the model and
-the later rows (the model never sees them) test it. The same three held-out
+UDPLag rows with valid timestamps are split by time. Rows before their class
+cutoff train the model and rows at or after it test it. The same three held-out
 sets are scored for the original, v2 and v3 models so regressions show up.
 Writes models/random_forest_v3.joblib and reports/random_forest_v3_report.txt.
 """
@@ -12,28 +12,52 @@ import argparse
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
 
-try:
-    from train_rf_with_pcap import LABEL_FIX, load_capture, numeric
-except ImportError:
-    from .train_rf_with_pcap import LABEL_FIX, load_capture, numeric
+if __package__:
+    from .flow_contract import normalize_flow_labels, parse_flow_timestamps
+    from .train_rf_with_pcap import load_capture, load_labelled_sample, numeric
+else:
+    from flow_contract import normalize_flow_labels, parse_flow_timestamps
+    from train_rf_with_pcap import load_capture, load_labelled_sample, numeric
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def summarize(name, model_name, model, medians, df, cols):
-    pred = model.predict(numeric(df, cols, medians))
-    y = df["Label"].astype(str).to_numpy()
+    pred = normalize_flow_labels(model.predict(numeric(df, cols, medians))).fillna("").to_numpy()
+    pred_attack = (pred != "") & (pred != "BENIGN")
+    y = df["Label"].to_numpy()
     attack = y != "BENIGN"
-    recall = (pred[attack] != "BENIGN").mean() if attack.any() else float("nan")
-    fpr = (pred[~attack] != "BENIGN").mean() if (~attack).any() else float("nan")
+    recall = pred_attack[attack].mean() if attack.any() else float("nan")
+    fpr = pred_attack[~attack].mean() if (~attack).any() else float("nan")
     exact = (pred == y).mean()
     return (f"  {model_name:12s} attack recall {recall:7.2%}   benign false alarms {fpr:6.2%}"
             f"   exact-label accuracy {exact:7.2%}   ({int(attack.sum()):,} attacks, {int((~attack).sum()):,} benign)")
+
+
+def split_udplag_by_time(flows, attack_cutoff, benign_cutoff):
+    """Split labelled flows into UTC-ordered train and test sets."""
+    if "Timestamp" not in flows.columns:
+        raise ValueError("The UDPLag file needs a Timestamp column for the time split.")
+    attack_at, benign_at = parse_flow_timestamps([attack_cutoff, benign_cutoff])
+    if pd.isna(attack_at) or pd.isna(benign_at):
+        raise ValueError("Both UDPLag cutoffs need a valid date and clock time.")
+
+    timed = flows.assign(Timestamp=parse_flow_timestamps(flows["Timestamp"]))
+    timed = timed.dropna(subset=["Timestamp"]).sort_values("Timestamp", kind="stable")
+    excluded = len(flows) - len(timed)
+    cutoff = pd.Series(attack_at, index=timed.index).where(timed["Label"].ne("BENIGN"), benign_at)
+    is_test = timed["Timestamp"].ge(cutoff)
+    train, test = timed.loc[~is_test], timed.loc[is_test]
+    if train.empty or test.empty:
+        raise ValueError(
+            f"The UDPLag time split needs rows on both sides of the cutoffs "
+            f"(train {len(train):,}, test {len(test):,}, invalid timestamp {excluded:,})."
+        )
+    return train, test, excluded
 
 
 def main():
@@ -43,9 +67,9 @@ def main():
     ap.add_argument("--scanner-ip", required=True)
     ap.add_argument("--udplag", required=True)
     ap.add_argument("--cutoff", default="2018-12-01 13:30:00",
-                    help="attack rows at or after this time are test rows")
+                    help="attack rows at or after this time test the model (UTC if no offset)")
     ap.add_argument("--benign-cutoff", default="2018-12-01 13:25:00",
-                    help="benign rows at or after this time are test rows (too few benign flows late)")
+                    help="benign rows at or after this time test the model (UTC if no offset)")
     ap.add_argument("--tag", default="", help="suffix for the report file name")
     ap.add_argument("--trees", type=int, default=200)
     a = ap.parse_args()
@@ -53,19 +77,17 @@ def main():
     old = joblib.load(ROOT / "models" / "random_forest.joblib")
     cols = list(old["feature_columns"])
 
-    cic = pd.read_csv(a.sample, low_memory=False)
-    cic.columns = cic.columns.str.strip()
-    cic["Label"] = cic["Label"].astype(str).str.strip().replace(LABEL_FIX)
+    cic = load_labelled_sample(a.sample, cols)
     cap, cap_train, cap_test, held = load_capture(a.flows, a.scanner_ip, cols)
-    udp = pd.read_csv(a.udplag, low_memory=False)
-    udp.columns = udp.columns.str.strip()
-    udp["Label"] = udp["Label"].astype(str).str.strip()
+    udp = load_labelled_sample(a.udplag, cols)
     missing = [c for c in cols if c not in udp.columns]
     if missing:
         raise SystemExit(f"UDPLag file is missing model features: {missing[:5]}")
-    when = pd.to_datetime(udp["Timestamp"], errors="coerce")
-    is_test = np.where(udp["Label"] == "BENIGN", when >= a.benign_cutoff, when >= a.cutoff)
-    udp_train, udp_test = udp[~is_test], udp[is_test]
+    try:
+        udp_train, udp_test, invalid_times = split_udplag_by_time(udp, a.cutoff, a.benign_cutoff)
+    except ValueError as error:
+        ap.error(str(error))
+    print(f"UDPLag rows excluded for missing or invalid timestamps: {invalid_times:,}")
 
     cic_train, cic_test = train_test_split(cic, test_size=0.2, stratify=cic["Label"], random_state=42)
     train = pd.concat([cic_train[cols + ["Label"]], cap_train[cols + ["Label"]], udp_train[cols + ["Label"]]])
@@ -87,6 +109,7 @@ def main():
     lines = ["Random Forest v3 (CIC-IDS2017 sample + scan capture + UDPLag)",
              f"Train rows: {len(train):,} (CIC {len(cic_train):,}, scan capture {len(cap_train):,}, UDPLag {len(udp_train):,})",
              f"UDPLag split by time: attacks before {a.cutoff} and benign before {a.benign_cutoff} train ({len(udp_train):,} rows); the later rows test ({len(udp_test):,} rows, never seen)",
+             f"UDPLag rows excluded for missing or invalid timestamps: {invalid_times:,}",
              f"Scan-capture held-out hosts: {sorted(held)}",
              f"Capture labels ASSUMED: source == {a.scanner_ip} -> PortScan, else BENIGN.", ""]
     sets = (("UDPLag, later time window (never trained on)", udp_test),
@@ -115,7 +138,7 @@ def main():
     (ROOT / "reports").mkdir(exist_ok=True)
     (ROOT / "reports" / f"random_forest_v3_report{a.tag}.txt").write_text(report + "\n", encoding="utf-8")
 
-    full = pd.concat([cic[cols + ["Label"]], cap[cols + ["Label"]], udp[cols + ["Label"]]])
+    full = pd.concat([part[cols + ["Label"]] for part in (cic, cap, udp_train, udp_test)])
     med_full = numeric(full, cols).median()
     final = RandomForestClassifier(n_estimators=a.trees, n_jobs=-1, random_state=42,
                                    class_weight="balanced_subsample")

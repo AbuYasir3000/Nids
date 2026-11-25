@@ -3,7 +3,6 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from traffic_features import source_flows_per_minute
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
@@ -14,11 +13,21 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
+if __package__:
+    from .flow_contract import normalize_flow_labels, read_flow_csv
+    from .hybrid_detector import HybridNIDS
+    from .pcap_converter import normalize_flow_columns
+    from .traffic_features import source_flows_per_minute
+else:
+    from flow_contract import normalize_flow_labels, read_flow_csv
+    from hybrid_detector import HybridNIDS
+    from pcap_converter import normalize_flow_columns
+    from traffic_features import source_flows_per_minute
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "data" / "raw" / "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv"
 MODEL_PATH = ROOT / "models" / "novel_attack_generalizer.joblib"
 REPORT_PATH = ROOT / "reports" / "generalized_portscan_evaluation.txt"
-EXCLUDED_COLUMNS = {"flow id", "source ip", "destination ip", "timestamp", "label"}
 
 
 def main():
@@ -31,31 +40,29 @@ def main():
         )
 
     artifact = joblib.load(MODEL_PATH)
-    df = pd.read_csv(DATA_PATH, encoding="cp1252", low_memory=False)
-    df.columns = df.columns.astype(str).str.strip()
-    label_column = next(
-        (column for column in df.columns if column.strip().lower() == "label"),
-        None,
-    )
-    if label_column is None:
+    columns = artifact["feature_columns"]
+    HybridNIDS._validate_artifact_schema("Learned binary classifier", columns)
+    df = read_flow_csv(DATA_PATH, low_memory=False)
+    df = normalize_flow_columns(df, columns, convert_time_units=False)
+    if "Label" not in df:
         raise ValueError("No Label column found in held-out capture.")
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        raise ValueError(f"Held-out capture is missing required features: {missing}")
 
-    labels = df[label_column].astype("string").str.strip().str.upper()
+    labels = normalize_flow_labels(df["Label"])
+    valid = labels.notna()
+    if not valid.any():
+        raise ValueError("The held-out capture contains no labeled flows.")
     burst_counts = source_flows_per_minute(df)
-    valid = labels.notna() & labels.ne("") & labels.ne("NAN")
     y_true = labels.loc[valid].ne("BENIGN").astype("int8").to_numpy()
-    columns = [
-        column for column in df.columns
-        if column.strip().lower() not in EXCLUDED_COLUMNS
-    ]
     X = df.loc[valid, columns].apply(pd.to_numeric, errors="coerce")
     X = X.replace([np.inf, -np.inf], np.nan)
-    X = X.reindex(columns=artifact["feature_columns"])
     X = artifact["imputer"].transform(X).astype("float32")
 
-    scores = artifact["model"].predict_proba(X)[:, 1]
+    scores = HybridNIDS._positive_class_probability(artifact["model"], X)
     model_flags = scores > float(artifact["decision_threshold"])
-    burst_flags = burst_counts > int(artifact["source_burst_threshold"])
+    burst_flags = burst_counts[valid.to_numpy()] > int(artifact["source_burst_threshold"])
     y_pred = model_flags | burst_flags
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
     results = {

@@ -1,0 +1,323 @@
+{
+  "benchmark_version": "cicids2017-rf-binary-v1",
+  "dataset_sha256": "4897799f7642e2fb4dec5b0bab1fbdd7e579c145b08c9763c8a4c6f389104303",
+  "dataset_version": "cicids2017-sample-v1",
+  "held_out": {
+    "by_capture": {
+      "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+        "attack_precision": 0.989754586609483,
+        "attack_recall": 0.51925,
+        "attack_recall_interval_95": [
+          0.5082949761105755,
+          0.5301865457417303
+        ],
+        "available": true,
+        "benign_false_positive_rate": 0.005375,
+        "benign_false_positive_rate_interval_95": [
+          0.003993065400810048,
+          0.007231727004552211
+        ],
+        "confusion_matrix": [
+          [
+            7957,
+            43
+          ],
+          [
+            3846,
+            4154
+          ]
+        ],
+        "evaluated_rows": 16000
+      },
+      "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+        "attack_precision": 0.20952380952380953,
+        "attack_recall": 0.00275,
+        "attack_recall_interval_95": [
+          0.001816822138031762,
+          0.004160490014743338
+        ],
+        "available": true,
+        "benign_false_positive_rate": 0.010375,
+        "benign_false_positive_rate_interval_95": [
+          0.00837771916503676,
+          0.012842273721443899
+        ],
+        "confusion_matrix": [
+          [
+            7917,
+            83
+          ],
+          [
+            7978,
+            22
+          ]
+        ],
+        "evaluated_rows": 16000
+      }
+    },
+    "interval_method": "95% Wilson score intervals within capture flows",
+    "overall": {
+      "attack_precision": 0.9707112970711297,
+      "attack_recall": 0.261,
+      "attack_recall_interval_95": [
+        0.25425290466789396,
+        0.26786183136726466
+      ],
+      "available": true,
+      "benign_false_positive_rate": 0.007875,
+      "benign_false_positive_rate_interval_95": [
+        0.00661859669146656,
+        0.009367656326535207
+      ],
+      "confusion_matrix": [
+        [
+          15874,
+          126
+        ],
+        [
+          11824,
+          4176
+        ]
+      ],
+      "evaluated_rows": 32000
+    }
+  },
+  "manifest_sha256": "a9f703ce28fe067518e232d8f31f8e889ad55775370b71fb5b793e2137d06262",
+  "model": {
+    "alert_comparison": ">=",
+    "alert_threshold": 0.5,
+    "name": "RandomForestClassifier",
+    "parameters": {
+      "class_weight": "balanced_subsample",
+      "max_depth": 14,
+      "min_samples_leaf": 2,
+      "n_estimators": 40,
+      "n_jobs": 1,
+      "random_state": 409
+    },
+    "positive_class": "ATTACK (any non-BENIGN label)"
+  },
+  "preprocessing": {
+    "feature_columns": [
+      "Source Port",
+      "Destination Port",
+      "Protocol",
+      "Flow Duration",
+      "Total Fwd Packets",
+      "Total Backward Packets",
+      "Total Length of Fwd Packets",
+      "Total Length of Bwd Packets",
+      "Fwd Packet Length Max",
+      "Fwd Packet Length Min",
+      "Fwd Packet Length Mean",
+      "Fwd Packet Length Std",
+      "Bwd Packet Length Max",
+      "Bwd Packet Length Min",
+      "Bwd Packet Length Mean",
+      "Bwd Packet Length Std",
+      "Flow Bytes/s",
+      "Flow Packets/s",
+      "Flow IAT Mean",
+      "Flow IAT Std",
+      "Flow IAT Max",
+      "Flow IAT Min",
+      "Fwd IAT Total",
+      "Fwd IAT Mean",
+      "Fwd IAT Std",
+      "Fwd IAT Max",
+      "Fwd IAT Min",
+      "Bwd IAT Total",
+      "Bwd IAT Mean",
+      "Bwd IAT Std",
+      "Bwd IAT Max",
+      "Bwd IAT Min",
+      "Fwd PSH Flags",
+      "Bwd PSH Flags",
+      "Fwd URG Flags",
+      "Bwd URG Flags",
+      "Fwd Header Length",
+      "Bwd Header Length",
+      "Fwd Packets/s",
+      "Bwd Packets/s",
+      "Min Packet Length",
+      "Max Packet Length",
+      "Packet Length Mean",
+      "Packet Length Std",
+      "Packet Length Variance",
+      "FIN Flag Count",
+      "SYN Flag Count",
+      "RST Flag Count",
+      "PSH Flag Count",
+      "ACK Flag Count",
+      "URG Flag Count",
+      "CWE Flag Count",
+      "ECE Flag Count",
+      "Down/Up Ratio",
+      "Average Packet Size",
+      "Avg Fwd Segment Size",
+      "Avg Bwd Segment Size",
+      "Fwd Header Length.1",
+      "Fwd Avg Bytes/Bulk",
+      "Fwd Avg Packets/Bulk",
+      "Fwd Avg Bulk Rate",
+      "Bwd Avg Bytes/Bulk",
+      "Bwd Avg Packets/Bulk",
+      "Bwd Avg Bulk Rate",
+      "Subflow Fwd Packets",
+      "Subflow Fwd Bytes",
+      "Subflow Bwd Packets",
+      "Subflow Bwd Bytes",
+      "Init_Win_bytes_forward",
+      "Init_Win_bytes_backward",
+      "act_data_pkt_fwd",
+      "min_seg_size_forward",
+      "Active Mean",
+      "Active Std",
+      "Active Max",
+      "Active Min",
+      "Idle Mean",
+      "Idle Std",
+      "Idle Max",
+      "Idle Min"
+    ],
+    "fit_split": "train",
+    "medians": [
+      50504.0,
+      80.0,
+      6.0,
+      146713.0,
+      2.0,
+      2.0,
+      68.0,
+      106.0,
+      36.0,
+      0.0,
+      33.0,
+      0.0,
+      46.0,
+      0.0,
+      36.25,
+      0.0,
+      443.7835719,
+      32.56188794,
+      50657.77778,
+      23230.97714,
+      103185.0,
+      16.0,
+      36062.0,
+      11691.33333,
+      0.0,
+      30977.0,
+      4.0,
+      3.0,
+      3.0,
+      0.0,
+      3.0,
+      2.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      64.0,
+      40.0,
+      16.403123154648647,
+      1.653792444,
+      0.0,
+      72.0,
+      48.4,
+      18.5,
+      342.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      60.5,
+      33.0,
+      36.25,
+      64.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      2.0,
+      68.0,
+      2.0,
+      106.0,
+      274.0,
+      25.0,
+      1.0,
+      32.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "strategy": "median"
+  },
+  "runtime": {
+    "packages": {
+      "cloudpickle": "3.1.2",
+      "joblib": "1.6.0",
+      "narwhals": "2.28.0",
+      "numpy": "2.5.0",
+      "pandas": "3.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "six": "1.17.0",
+      "threadpoolctl": "3.7.0"
+    },
+    "python": "3.13"
+  },
+  "schema_version": 1,
+  "split_version": "cicids2017-capture-split-v1",
+  "test": {
+    "captures": {
+      "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": 16000,
+      "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": 16000
+    },
+    "labels": {
+      "BENIGN": 16000,
+      "DDoS": 8000,
+      "PortScan": 8000
+    },
+    "rows": 32000
+  },
+  "train": {
+    "captures": {
+      "Friday-WorkingHours-Morning.pcap_ISCX.csv": 9966,
+      "Monday-WorkingHours.pcap_ISCX.csv": 8000,
+      "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": 8036,
+      "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": 10180,
+      "Tuesday-WorkingHours.pcap_ISCX.csv": 21835,
+      "Wednesday-workingHours.pcap_ISCX.csv": 35306
+    },
+    "labels": {
+      "BENIGN": 48000,
+      "Bot": 1966,
+      "DoS GoldenEye": 8000,
+      "DoS Hulk": 8000,
+      "DoS Slowhttptest": 5499,
+      "DoS slowloris": 5796,
+      "FTP-Patator": 7938,
+      "Heartbleed": 11,
+      "Infiltration": 36,
+      "SSH-Patator": 5897,
+      "Web Attack – Brute Force": 1507,
+      "Web Attack – Sql Injection": 21,
+      "Web Attack – XSS": 652
+    },
+    "rows": 93323
+  }
+}

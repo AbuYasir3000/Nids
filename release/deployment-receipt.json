@@ -1,0 +1,84 @@
+{
+  "analysis_manifest": {
+    "capture": {
+      "filename": "aseados-release-slice.csv",
+      "format": "csv",
+      "sha256": "5681ad3d1f588e5bffca5fb5bd87e61d56582d53e39a2f1275bdaeb50cc8583d",
+      "total_flows": 4096
+    },
+    "detector": {
+      "extractor": null,
+      "flow_contract_version": 1,
+      "models": {
+        "binary_classifier": {
+          "feature_count": 80,
+          "feature_schema_sha256": "2e1098cb8765b7c83a6d2134170d275497e82033929a0fd72634b77fd7134016",
+          "filename": "novel_attack_generalizer.joblib",
+          "sha256": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e"
+        },
+        "isolation_forest": {
+          "feature_count": 80,
+          "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+          "filename": "isolation_forest.joblib",
+          "sha256": "1f3bdb499e753e9746274a7109d2a323e214965f71cbd778c310cabb7e3eb477"
+        },
+        "random_forest": {
+          "feature_count": 80,
+          "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+          "filename": "random_forest_v3.joblib",
+          "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+        }
+      },
+      "runtime": {
+        "joblib": "1.6.0",
+        "numpy": "2.5.0",
+        "pandas": "3.1.1",
+        "python": "3.13.3",
+        "scapy": null,
+        "scikit_learn": "1.9.1"
+      },
+      "schema_version": 1,
+      "source_format": "csv",
+      "thresholds": {
+        "binary_classifier": 0.9916187806666924,
+        "isolation_forest_offset": -0.5,
+        "multiport_unique_ports": 54,
+        "source_burst_flows_per_minute": 2085,
+        "target_flood_flows_per_minute": 1000,
+        "target_flood_max_forward_packets": 2,
+        "target_flood_unanswered_share": 0.9
+      }
+    },
+    "lifecycle": {
+      "active": {
+        "feature_count": 80,
+        "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+        "filename": "random_forest_v3.joblib",
+        "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+      },
+      "revision": 0,
+      "shadow": null
+    },
+    "policy": {
+      "sha256": "d1e73b7f0e45f17d4f36cad455059a81a2855f79dba8d8fc2b3366af68c1db6f",
+      "version": "netra-detection-policy-v1"
+    },
+    "schema_version": 1
+  },
+  "comparison_bundle": {
+    "benchmark_version": "cicids2017-three-models-v1",
+    "filename": "capture_model_comparison_v1.joblib",
+    "sha256": "dfc7af701539f0ae586e4f42908819feb09e78f055d6bb210f93de1a0a2782e9",
+    "threshold": 0.5
+  },
+  "configured_target": "native-macos-arm64-uvicorn",
+  "parent_capture_sha256": "0faf2b7d5d8fad3469880d6cff4a59a14dce0fa2deb383d9c49ba047ad06779d",
+  "protocol": "Managed CSV upload on a loopback API",
+  "release": {
+    "manifest_sha256": "0449617b54b65ad8ffe9e1dc51899553f347d9d9b0586399707f221692d7447b",
+    "source_tree_sha256": "be5fd18764aa2658bc9565f578895cba16f99512d25dea71d8850f86b571e5ee"
+  },
+  "replay_windows": 4,
+  "schema": "netraids-release-deployment-v1",
+  "timed_flows": 4096
+}

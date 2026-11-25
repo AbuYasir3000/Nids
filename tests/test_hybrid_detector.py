@@ -102,6 +102,16 @@ class HybridDetectorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing required features"):
             detector.prepare_features({"feature_a": 7})
 
+    def test_invalid_packet_count_cells_are_imputed_for_the_model(self):
+        detector = make_detector()
+        detector.feature_columns = ["feature_a", "Total Fwd Packets"]
+        detector.medians = pd.Series({"feature_a": 3.0, "Total Fwd Packets": 4.0})
+        features = detector.prepare_features(pd.DataFrame({
+            "feature_a": [1e50, 2, 3], "Total Fwd Packets": [0, 1.5, -1],
+        }))
+        self.assertEqual(features["feature_a"].tolist(), [3, 2, 3])
+        self.assertEqual(features["Total Fwd Packets"].tolist(), [0, 4, 4])
+
     def test_all_invalid_required_feature_is_rejected(self):
         detector = make_detector()
         with self.assertRaisesRegex(ValueError, "no usable numeric values"):
@@ -184,6 +194,26 @@ class HybridDetectorTests(unittest.TestCase):
         self.assertTrue(pd.isna(results.loc[0, "generalized_attack_probability"]))
         self.assertEqual(results.loc[0, "hybrid_status"], "Insufficient evidence")
         self.assertFalse(results.loc[0, "is_high_rate_multiport_activity"])
+
+    def test_flow_evidence_reports_observed_values_without_model_imputation(self):
+        detector = make_detector()
+        results = detector.predict(pd.DataFrame({
+            "feature_a": [1, 2],
+            "feature_b": [2, 3],
+            "Flow Duration": [2500, np.inf],
+            "Total Fwd Packets": ["2", "1.5"],
+            "Total Backward Packets": [0, -1],
+            "Timestamp": ["2017-07-03T18:30:00+05:30", "invalid"],
+        }, index=[10, 20]))
+
+        self.assertEqual(results.loc[0, "flow_duration_us"], 2500)
+        self.assertEqual(results.loc[0, "forward_packet_count"], 2)
+        self.assertEqual(results.loc[0, "backward_packet_count"], 0)
+        self.assertEqual(results.loc[0, "timestamp"], "2017-07-03T13:00:00+00:00")
+        self.assertTrue(results.loc[1, [
+            "flow_duration_us", "forward_packet_count", "backward_packet_count", "timestamp"
+        ]].isna().all())
+        self.assertEqual(results["unique_destination_ports_per_source_minute"].tolist(), [0, 0])
 
     def test_source_burst_stays_separate_from_learned_model_flags(self):
         detector = make_detector()

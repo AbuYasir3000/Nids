@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "aseados-sdn-iot-publisher-2025-10-15",
+  "name": "ASEADOS-SDN-IoT",
+  "filename": "ASEADOS_SDN_IoT.csv",
+  "source_url": "https://aseados.ucd-cs.ie/datasets/SDN-IoT/ASEADOS_SDN_IoT.csv",
+  "publisher_notes": "https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt",
+  "paper": "https://doi.org/10.1016/j.iot.2026.101891",
+  "size_bytes": 242144496,
+  "sha256": "0faf2b7d5d8fad3469880d6cff4a59a14dce0fa2deb383d9c49ba047ad06779d",
+  "total_flows": 457044,
+  "label_mapping": {
+    "Benign": "BENIGN",
+    "Bot": "Bot",
+    "DDoS": "DDoS",
+    "Dos": "DoS",
+    "Prob": "Probe"
+  },
+  "labeled_flows": {
+    "BENIGN": 260797,
+    "Bot": 9090,
+    "DDoS": 51465,
+    "DoS": 127772,
+    "Probe": 7920
+  },
+  "method": {
+    "population": "Every flow in the publisher's merged CSV, in file order",
+    "feature_units": "CICFlowMeter CSV durations in microseconds",
+    "target": "Binary attack versus benign using the publisher's labels",
+    "preprocessing": "Shared CICFlowMeter header normalization and the released models' fitted preprocessing",
+    "scope": "Flow-level model decisions. The merged CSV has no capture identifier to separate overlapping behavioral windows.",
+    "deployment_sample_rows": 4096
+  }
+}

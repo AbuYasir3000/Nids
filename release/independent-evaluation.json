@@ -1,0 +1,542 @@
+{
+  "comparison_bundle": {
+    "benchmark_version": "cicids2017-three-models-v1",
+    "filename": "capture_model_comparison_v1.joblib",
+    "sha256": "dfc7af701539f0ae586e4f42908819feb09e78f055d6bb210f93de1a0a2782e9",
+    "threshold": 0.5
+  },
+  "comparison_models": {
+    "deep_learning": {
+      "accuracy": 0.48929424738099614,
+      "accuracy_interval_95": [
+        0.48784510611106746,
+        0.4907435686133012
+      ],
+      "attack_precision": 0.0262084438099123,
+      "attack_recall": 0.0052382966363817025,
+      "attack_recall_interval_95": [
+        0.004928462366476383,
+        0.005567500063589991
+      ],
+      "available": true,
+      "balanced_accuracy": 0.4293897783484443,
+      "benign_false_positive_rate": 0.14645873993949318,
+      "benign_false_positive_rate_interval_95": [
+        0.14510698849204134,
+        0.14782090633947617
+      ],
+      "confusion_matrix": [
+        [
+          222601,
+          38196
+        ],
+        [
+          195219,
+          1028
+        ]
+      ],
+      "evaluated_rows": 457044
+    },
+    "linear_regression": {
+      "accuracy": 0.5724591067818415,
+      "accuracy_interval_95": [
+        0.5710242361925125,
+        0.5738927593425546
+      ],
+      "attack_precision": 0.515156970046083,
+      "attack_recall": 0.07291321650776827,
+      "attack_recall_interval_95": [
+        0.07177126050948897,
+        0.07407189229465538
+      ],
+      "available": true,
+      "balanced_accuracy": 0.5106376762876422,
+      "benign_false_positive_rate": 0.05163786393248389,
+      "benign_false_positive_rate_interval_95": [
+        0.05079513513821428,
+        0.05249380100225466
+      ],
+      "confusion_matrix": [
+        [
+          247330,
+          13467
+        ],
+        [
+          181938,
+          14309
+        ]
+      ],
+      "evaluated_rows": 457044
+    },
+    "random_forest": {
+      "accuracy": 0.5725838212513455,
+      "accuracy_interval_95": [
+        0.571149002616004,
+        0.5740174197616363
+      ],
+      "attack_precision": 0.9838536060279871,
+      "attack_recall": 0.004657396036627312,
+      "attack_recall_interval_95": [
+        0.004365704602973526,
+        0.004968479368946257
+      ],
+      "available": true,
+      "balanced_accuracy": 0.5022999400187969,
+      "benign_false_positive_rate": 5.751599903373122e-05,
+      "benign_false_positive_rate_interval_95": [
+        3.485725561260249e-05,
+        9.490252058826357e-05
+      ],
+      "confusion_matrix": [
+        [
+          260782,
+          15
+        ],
+        [
+          195333,
+          914
+        ]
+      ],
+      "evaluated_rows": 457044
+    }
+  },
+  "dataset": {
+    "filename": "ASEADOS_SDN_IoT.csv",
+    "id": "aseados-sdn-iot-publisher-2025-10-15",
+    "label_mapping": {
+      "Benign": "BENIGN",
+      "Bot": "Bot",
+      "DDoS": "DDoS",
+      "Dos": "DoS",
+      "Prob": "Probe"
+    },
+    "labeled_flows": {
+      "BENIGN": 260797,
+      "Bot": 9090,
+      "DDoS": 51465,
+      "DoS": 127772,
+      "Probe": 7920
+    },
+    "method": {
+      "deployment_sample_rows": 4096,
+      "feature_units": "CICFlowMeter CSV durations in microseconds",
+      "population": "Every flow in the publisher's merged CSV, in file order",
+      "preprocessing": "Shared CICFlowMeter header normalization and the released models' fitted preprocessing",
+      "scope": "Flow-level model decisions. The merged CSV has no capture identifier to separate overlapping behavioral windows.",
+      "target": "Binary attack versus benign using the publisher's labels"
+    },
+    "name": "ASEADOS-SDN-IoT",
+    "paper": "https://doi.org/10.1016/j.iot.2026.101891",
+    "publisher_notes": "https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt",
+    "schema_version": 1,
+    "sha256": "0faf2b7d5d8fad3469880d6cff4a59a14dce0fa2deb383d9c49ba047ad06779d",
+    "size_bytes": 242144496,
+    "source_url": "https://aseados.ucd-cs.ie/datasets/SDN-IoT/ASEADOS_SDN_IoT.csv",
+    "total_flows": 457044
+  },
+  "deployment_alerts_by_label": {
+    "binary_classifier": {
+      "BENIGN": {
+        "flagged": 0,
+        "flows": 260797,
+        "rate": 0.0
+      },
+      "Bot": {
+        "flagged": 0,
+        "flows": 9090,
+        "rate": 0.0
+      },
+      "DDoS": {
+        "flagged": 0,
+        "flows": 51465,
+        "rate": 0.0
+      },
+      "DoS": {
+        "flagged": 0,
+        "flows": 127772,
+        "rate": 0.0
+      },
+      "Probe": {
+        "flagged": 0,
+        "flows": 7920,
+        "rate": 0.0
+      }
+    },
+    "isolation_forest": {
+      "BENIGN": {
+        "flagged": 37415,
+        "flows": 260797,
+        "rate": 0.14346407358980356
+      },
+      "Bot": {
+        "flagged": 23,
+        "flows": 9090,
+        "rate": 0.00253025302530253
+      },
+      "DDoS": {
+        "flagged": 5532,
+        "flows": 51465,
+        "rate": 0.10749052754299038
+      },
+      "DoS": {
+        "flagged": 26995,
+        "flows": 127772,
+        "rate": 0.21127477068528316
+      },
+      "Probe": {
+        "flagged": 1696,
+        "flows": 7920,
+        "rate": 0.21414141414141413
+      }
+    },
+    "random_forest": {
+      "BENIGN": {
+        "flagged": 3,
+        "flows": 260797,
+        "rate": 1.1503199806746243e-05
+      },
+      "Bot": {
+        "flagged": 0,
+        "flows": 9090,
+        "rate": 0.0
+      },
+      "DDoS": {
+        "flagged": 0,
+        "flows": 51465,
+        "rate": 0.0
+      },
+      "DoS": {
+        "flagged": 0,
+        "flows": 127772,
+        "rate": 0.0
+      },
+      "Probe": {
+        "flagged": 0,
+        "flows": 7920,
+        "rate": 0.0
+      }
+    }
+  },
+  "deployment_signals": {
+    "binary_classifier": {
+      "accuracy": 0.5706168333902206,
+      "accuracy_interval_95": [
+        0.5691812061801697,
+        0.5720512735400433
+      ],
+      "attack_precision": null,
+      "attack_recall": 0.0,
+      "attack_recall_interval_95": [
+        0.0,
+        1.9574228533945822e-05
+      ],
+      "available": true,
+      "balanced_accuracy": 0.5,
+      "benign_false_positive_rate": 0.0,
+      "benign_false_positive_rate_interval_95": [
+        0.0,
+        1.4729472494055103e-05
+      ],
+      "confusion_matrix": [
+        [
+          260797,
+          0
+        ],
+        [
+          196247,
+          0
+        ]
+      ],
+      "evaluated_rows": 457044
+    },
+    "isolation_forest": {
+      "accuracy": 0.5636831464804264,
+      "accuracy_interval_95": [
+        0.5622448531724884,
+        0.5651203692825548
+      ],
+      "attack_precision": 0.4778889493587865,
+      "attack_recall": 0.17450457841393754,
+      "attack_recall_interval_95": [
+        0.1728317351389363,
+        0.1761901643324766
+      ],
+      "available": true,
+      "balanced_accuracy": 0.515520252412067,
+      "benign_false_positive_rate": 0.14346407358980356,
+      "benign_false_positive_rate_interval_95": [
+        0.14212395660938804,
+        0.14481469374246148
+      ],
+      "confusion_matrix": [
+        [
+          223382,
+          37415
+        ],
+        [
+          162001,
+          34246
+        ]
+      ],
+      "evaluated_rows": 457044
+    },
+    "random_forest": {
+      "accuracy": 0.5706102694707731,
+      "accuracy_interval_95": [
+        0.5691746396012052,
+        0.5720447123904513
+      ],
+      "attack_precision": 0.0,
+      "attack_recall": 0.0,
+      "attack_recall_interval_95": [
+        0.0,
+        1.9574228533945822e-05
+      ],
+      "available": true,
+      "balanced_accuracy": 0.49999424840009665,
+      "benign_false_positive_rate": 1.1503199806746243e-05,
+      "benign_false_positive_rate_interval_95": [
+        3.912133551759686e-06,
+        3.382339968365761e-05
+      ],
+      "confusion_matrix": [
+        [
+          260794,
+          3
+        ],
+        [
+          196247,
+          0
+        ]
+      ],
+      "evaluated_rows": 457044
+    }
+  },
+  "detection_policy": {
+    "sha256": "d1e73b7f0e45f17d4f36cad455059a81a2855f79dba8d8fc2b3366af68c1db6f",
+    "signals": {
+      "binary_classifier": {
+        "artifact": {
+          "feature_count": 80,
+          "feature_schema_sha256": "2e1098cb8765b7c83a6d2134170d275497e82033929a0fd72634b77fd7134016",
+          "filename": "novel_attack_generalizer.joblib",
+          "sha256": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e"
+        },
+        "calibration": {
+          "capture": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+          "observed_false_positive_rate": 0.0009312511512720277,
+          "scope": "development_capture",
+          "target_false_positive_rate": 0.001
+        },
+        "conditions": [
+          {
+            "metric": "Attack score",
+            "operator": ">",
+            "value": 0.9916187806666924
+          }
+        ],
+        "enabled": true,
+        "kind": "model",
+        "label": "Binary classifier",
+        "threshold_source": "Cutoff saved with the classifier",
+        "threshold_summary": "Attack score > 0.9916187806666924"
+      },
+      "high_rate_multiport": {
+        "applies_to": "Flows in matching source-minute windows.",
+        "artifact": {
+          "feature_count": 80,
+          "feature_schema_sha256": "2e1098cb8765b7c83a6d2134170d275497e82033929a0fd72634b77fd7134016",
+          "filename": "novel_attack_generalizer.joblib",
+          "sha256": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e"
+        },
+        "conditions": [
+          {
+            "metric": "Source flows per minute",
+            "operator": ">",
+            "unit": "flows/min",
+            "value": 2085
+          },
+          {
+            "metric": "Distinct destination ports per source minute",
+            "operator": ">",
+            "unit": "ports",
+            "value": 54
+          }
+        ],
+        "enabled": true,
+        "kind": "rule",
+        "label": "High-rate multiport",
+        "parameters": {
+          "benign_port_diversity_quantile": 0.999
+        },
+        "threshold_source": "Saved source cutoff and CIC-IDS2017 benign port-diversity cutoff",
+        "threshold_summary": "Source flows per minute > 2085 and distinct ports > 54"
+      },
+      "isolation_forest": {
+        "artifact": {
+          "feature_count": 80,
+          "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+          "filename": "isolation_forest.joblib",
+          "sha256": "1f3bdb499e753e9746274a7109d2a323e214965f71cbd778c310cabb7e3eb477"
+        },
+        "conditions": [
+          {
+            "metric": "Centered anomaly score",
+            "operator": "<",
+            "value": 0
+          }
+        ],
+        "enabled": true,
+        "kind": "model",
+        "label": "Isolation Forest",
+        "parameters": {
+          "estimator_offset": -0.5
+        },
+        "threshold_source": "Estimator decision boundary",
+        "threshold_summary": "Centered anomaly score < 0"
+      },
+      "random_forest": {
+        "artifact": {
+          "feature_count": 80,
+          "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+          "filename": "random_forest_v3.joblib",
+          "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+        },
+        "conditions": [
+          {
+            "metric": "Predicted class",
+            "operator": "!=",
+            "value": "BENIGN"
+          }
+        ],
+        "enabled": true,
+        "kind": "model",
+        "label": "Random Forest",
+        "threshold_source": "Categorical policy",
+        "threshold_summary": "Predicted class differs from BENIGN"
+      },
+      "source_burst": {
+        "applies_to": "Flows in matching source-minute windows.",
+        "artifact": {
+          "feature_count": 80,
+          "feature_schema_sha256": "2e1098cb8765b7c83a6d2134170d275497e82033929a0fd72634b77fd7134016",
+          "filename": "novel_attack_generalizer.joblib",
+          "sha256": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e"
+        },
+        "calibration": {
+          "capture": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+          "observed_attack_recall": 0.9894475384098667,
+          "observed_false_positive_rate": 0.0,
+          "scope": "development_capture",
+          "target_false_positive_rate": 0.001
+        },
+        "conditions": [
+          {
+            "metric": "Source flows per minute",
+            "operator": ">",
+            "unit": "flows/min",
+            "value": 2085
+          }
+        ],
+        "enabled": true,
+        "kind": "rule",
+        "label": "Source burst",
+        "threshold_source": "Cutoff saved with the binary classifier",
+        "threshold_summary": "Source flows per minute > 2085"
+      },
+      "target_flood": {
+        "applies_to": "Flows in matching destination-minute windows.",
+        "conditions": [
+          {
+            "metric": "Flows with packet counts per target minute",
+            "operator": ">",
+            "unit": "flows/min",
+            "value": 1000
+          },
+          {
+            "metric": "Share of all target-minute flows meeting the qualifying packet counts",
+            "operator": ">=",
+            "value": 0.9
+          },
+          {
+            "metric": "Qualifying flow forward packet count",
+            "operator": ">=",
+            "unit": "packets",
+            "value": 1
+          },
+          {
+            "metric": "Qualifying flow forward packet count",
+            "operator": "<=",
+            "unit": "packets",
+            "value": 2
+          },
+          {
+            "metric": "Qualifying flow backward packet count",
+            "operator": "==",
+            "unit": "packets",
+            "value": 0
+          }
+        ],
+        "enabled": true,
+        "kind": "rule",
+        "label": "Target flood",
+        "threshold_source": "Development rule defaults",
+        "threshold_summary": "Flows with packet counts per target minute > 1000 and qualifying share \u2265 90%"
+      }
+    },
+    "version": "netra-detection-policy-v1"
+  },
+  "detector": {
+    "extractor": null,
+    "flow_contract_version": 1,
+    "models": {
+      "binary_classifier": {
+        "feature_count": 80,
+        "feature_schema_sha256": "2e1098cb8765b7c83a6d2134170d275497e82033929a0fd72634b77fd7134016",
+        "filename": "novel_attack_generalizer.joblib",
+        "sha256": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e"
+      },
+      "isolation_forest": {
+        "feature_count": 80,
+        "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+        "filename": "isolation_forest.joblib",
+        "sha256": "1f3bdb499e753e9746274a7109d2a323e214965f71cbd778c310cabb7e3eb477"
+      },
+      "random_forest": {
+        "feature_count": 80,
+        "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+        "filename": "random_forest_v3.joblib",
+        "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+      }
+    },
+    "runtime": {
+      "joblib": "1.6.0",
+      "numpy": "2.5.0",
+      "pandas": "3.1.1",
+      "python": "3.13.3",
+      "scapy": null,
+      "scikit_learn": "1.9.1"
+    },
+    "schema_version": 1,
+    "source_format": "csv",
+    "thresholds": {
+      "binary_classifier": 0.9916187806666924,
+      "isolation_forest_offset": -0.5,
+      "multiport_unique_ports": 54,
+      "source_burst_flows_per_minute": 2085,
+      "target_flood_flows_per_minute": 1000,
+      "target_flood_max_forward_packets": 2,
+      "target_flood_unanswered_share": 0.9
+    }
+  },
+  "execution": {
+    "architecture": "arm64",
+    "mode": "offline-inference",
+    "os": "Darwin"
+  },
+  "release": {
+    "manifest_sha256": "0449617b54b65ad8ffe9e1dc51899553f347d9d9b0586399707f221692d7447b",
+    "source_tree_sha256": "be5fd18764aa2658bc9565f578895cba16f99512d25dea71d8850f86b571e5ee"
+  },
+  "schema": "netraids-independent-validation-v1"
+}

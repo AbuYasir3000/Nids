@@ -17,6 +17,13 @@ from sklearn.metrics import (
     f1_score,
 )
 
+if __package__:
+    from .flow_contract import normalize_flow_labels, read_flow_csv
+    from .pcap_converter import normalize_flow_columns
+else:
+    from flow_contract import normalize_flow_labels, read_flow_csv
+    from pcap_converter import normalize_flow_columns
+
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -45,14 +52,13 @@ def main():
         return
 
     print("Loading dataset...")
-    df = pd.read_csv(DATA_FILE, low_memory=False)
-    df.columns = df.columns.str.strip()
+    df = normalize_flow_columns(read_flow_csv(DATA_FILE, low_memory=False), convert_time_units=False)
 
     if "Label" not in df.columns:
         print("ERROR: Label column not found.")
         return
 
-    y = df["Label"].astype("string").str.strip()
+    y = normalize_flow_labels(df["Label"])
 
     # Remove identifiers and separate features from labels.
     X = df.drop(
@@ -65,7 +71,7 @@ def main():
     X = X.dropna(axis=1, how="all")
 
     # Remove rows without valid labels.
-    valid = y.notna() & y.ne("") & y.ne("nan")
+    valid = y.notna()
     X = X.loc[valid].reset_index(drop=True)
     y = y.loc[valid].reset_index(drop=True)
 

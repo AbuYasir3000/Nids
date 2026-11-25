@@ -29,53 +29,36 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.hybrid_detector import (
-    GENERALIZED_PATH,
-    IF_PATH,
-    MODEL_DIR,
-    RF_PATH,
-    _source_minute_indicators,
-)
+from src.flow_contract import normalize_flow_labels, read_flow_csv
+from src.hybrid_detector import GENERALIZED_PATH, IF_PATH, RF_PATH, HybridNIDS
+from src.pcap_converter import normalize_flow_columns
 from src.traffic_features import (
     PORT_DIVERSITY_THRESHOLD,
+    behavioral_flow_metadata,
+    high_rate_multiport_flags,
     source_flows_per_minute,
+    source_minute_indicators,
 )
 
 
 DEFAULT_OUTPUT = Path("reports") / "uploaded_dataset_evaluation.txt"
 TRAINING_REFERENCE = PROJECT_ROOT / "data" / "processed" / "cicids2017_cleaned.csv"
-IDENTIFIER_COLUMNS = {
-    "flow id", "source ip", "destination ip", "timestamp", "label",
-    "unnamed: 0",
-}
 
 
-def read_labeled_csv(path: Path) -> pd.DataFrame:
-    errors = []
-    for encoding in ("utf-8", "cp1252", "latin1"):
-        try:
-            frame = pd.read_csv(path, encoding=encoding, low_memory=False)
-            break
-        except (UnicodeDecodeError, pd.errors.ParserError) as exc:
-            errors.append(f"{encoding}: {exc}")
-    else:
-        raise ValueError("Could not parse input CSV: " + " | ".join(errors))
+def read_labeled_csv(path: Path, expected_columns=()) -> pd.DataFrame:
+    try:
+        frame = read_flow_csv(path, low_memory=False)
+    except pd.errors.ParserError as exc:
+        raise ValueError(f"Could not parse input CSV: {exc}") from exc
 
-    frame.columns = frame.columns.map(lambda column: str(column).strip())
-    if frame.columns.duplicated().any():
-        duplicates = frame.columns[frame.columns.duplicated()].tolist()
-        raise ValueError(f"Duplicate column names after trimming: {duplicates}")
-    label_columns = [
-        column for column in frame.columns if column.casefold() == "label"
-    ]
-    if len(label_columns) != 1:
-        raise ValueError(f"Expected one Label column, found {label_columns}.")
+    frame = normalize_flow_columns(frame, expected_columns, convert_time_units=False)
+    if "Label" not in frame:
+        raise ValueError("Expected a Label column in the input CSV.")
     return frame
 
 
 def validate_schema(name: str, feature_columns: list[str], frame: pd.DataFrame) -> list[str]:
-    if len(feature_columns) != len(set(feature_columns)):
-        raise ValueError(f"{name} artifact has duplicate feature names.")
+    HybridNIDS._validate_artifact_schema(name, feature_columns)
     missing = [column for column in feature_columns if column not in frame.columns]
     if missing:
         raise ValueError(f"{name} is incompatible; missing exact features: {missing}")
@@ -170,89 +153,50 @@ def evaluate_flow_rule(y_true, flags) -> dict:
     return binary_metrics(np.asarray(y_true, dtype=np.int8), np.asarray(flags, dtype=np.int8))
 
 
-def build_event_table(frame, labels, source_counts, port_counts, destination_counts, burst_threshold):
-    source_col = next(
-        (column for column in frame.columns if column.casefold() == "source ip"),
-        None,
-    )
-    timestamp_col = next(
-        (column for column in frame.columns if column.casefold() == "timestamp"),
-        None,
-    )
-    if source_col is None or timestamp_col is None:
-        return pd.DataFrame(), 0
-
-    timestamps = pd.to_datetime(frame[timestamp_col], errors="coerce")
-    sources = frame[source_col].astype("string").str.strip()
-    valid = sources.notna() & sources.ne("") & timestamps.notna()
-    excluded = int((~valid).sum())
+def build_event_table(
+    frame, labels, source_counts, port_counts, destination_counts, burst_threshold,
+    *, metadata=None,
+):
+    context = behavioral_flow_metadata(frame) if metadata is None else metadata
+    valid = context["source_ip"].notna() & context["window_start"].notna()
+    excluded = int((~valid.to_numpy() & labels.notna().to_numpy()).sum())
     if not valid.any():
         return pd.DataFrame(), excluded
 
-    grouped = pd.DataFrame({
-        "source_ip": sources.loc[valid].to_numpy(),
-        "window_start": timestamps.loc[valid].dt.floor("min").to_numpy(),
-        "observed_timestamp": timestamps.loc[valid].to_numpy(),
-        "label": labels.loc[valid].to_numpy(),
-        "source_flow_count": np.asarray(source_counts)[valid.to_numpy()],
-        "unique_destination_ports": np.asarray(port_counts)[valid.to_numpy()],
-        "unique_destination_ips": np.asarray(destination_counts)[valid.to_numpy()],
-    })
-    destination_column = next(
-        (column for column in frame.columns if column.casefold() == "destination ip"),
-        None,
-    )
-    port_column = next(
-        (column for column in frame.columns if column.casefold() == "destination port"),
-        None,
-    )
-    if destination_column is not None:
-        grouped["destination_ip"] = frame.loc[valid, destination_column].astype("string").to_numpy()
-    if port_column is not None:
-        grouped["destination_port"] = frame.loc[valid, port_column].to_numpy()
-    # All rows in a source-minute have the same group features. Reduce them to
-    # one source-minute event before evaluating or reporting rule alerts.
-    events = grouped.groupby(["source_ip", "window_start"], sort=True).agg(
-        flow_count=("label", "size"),
-        window_end=("observed_timestamp", "max"),
+    grouped = context[["source_ip", "window_start", "destination_ip", "destination_port"]].assign(
+        label=labels.array,
+        source_flow_count=np.asarray(source_counts),
+        unique_destination_ports=np.asarray(port_counts),
+        unique_destination_ips=np.asarray(destination_counts),
+    ).loc[valid].groupby(["source_ip", "window_start"], sort=True)
+
+    def top_values(values):
+        return ", ".join(
+            f"{value} ({count:,})"
+            for value, count in Counter(values.dropna()).most_common(3)
+        ) or "unavailable"
+
+    events = grouped.agg(
+        flow_count=("source_flow_count", "max"),
+        labeled_flow_count=("label", "count"),
         unique_destination_ports=("unique_destination_ports", "max"),
         unique_destination_ips=("unique_destination_ips", "max"),
-        labels=("label", lambda values: ", ".join(sorted(set(values)))),
-        attack_flow_count=("label", lambda values: int((values.str.upper() != "BENIGN").sum())),
-        benign_flow_count=("label", lambda values: int((values.str.upper() == "BENIGN").sum())),
-    ).reset_index()
-    if "destination_ip" in grouped:
-        top_destination_ips = grouped.groupby(["source_ip", "window_start"])["destination_ip"].agg(
-            lambda values: ", ".join(
-                f"{value} ({count:,})"
-                for value, count in Counter(values.dropna().astype(str)).most_common(3)
-            )
-        )
-        events["top_destination_ips"] = [
-            top_destination_ips.loc[(row.source_ip, row.window_start)]
-            for row in events.itertuples()
-        ]
-    else:
-        events["top_destination_ips"] = "unavailable"
-    if "destination_port" in grouped:
-        top_destination_ports = grouped.groupby(["source_ip", "window_start"])["destination_port"].agg(
-            lambda values: ", ".join(
-                f"{value} ({count:,})"
-                for value, count in Counter(values.dropna().astype(str)).most_common(3)
-            )
-        )
-        events["top_destination_ports"] = [
-            top_destination_ports.loc[(row.source_ip, row.window_start)]
-            for row in events.itertuples()
-        ]
-    else:
-        events["top_destination_ports"] = "unavailable"
-    events["source_flows_per_minute"] = events["flow_count"]
-    events["source_burst_alert"] = events["source_flows_per_minute"] > burst_threshold
-    events["high_rate_multiport_alert"] = (
-        events["source_burst_alert"]
-        & (events["unique_destination_ports"] > PORT_DIVERSITY_THRESHOLD)
+        labels=("label", lambda values: ", ".join(sorted(set(values.dropna())))),
+        benign_flow_count=("label", lambda values: int(values.eq("BENIGN").sum())),
+        top_destination_ips=("destination_ip", top_values),
+        top_destination_ports=("destination_port", top_values),
     )
+    events = events.loc[events["labeled_flow_count"].gt(0)].reset_index()
+    events["window_end"] = events["window_start"] + pd.Timedelta(minutes=1)
+    events["attack_flow_count"] = events["labeled_flow_count"] - events["benign_flow_count"]
+    events["source_flows_per_minute"] = events["flow_count"]
+    events["source_burst_alert"] = False
+    events["high_rate_multiport_alert"] = False
+    if burst_threshold is not None:
+        events["source_burst_alert"] = events["source_flows_per_minute"].gt(burst_threshold)
+        events["high_rate_multiport_alert"] = high_rate_multiport_flags(
+            events["source_flows_per_minute"], events["unique_destination_ports"], burst_threshold
+        )
     events["actual_attack_event"] = events["attack_flow_count"] > 0
     return events, excluded
 
@@ -276,14 +220,6 @@ def main() -> int:
     if not input_path.is_file():
         parser.error(f"CSV does not exist: {input_path}")
 
-    frame = read_labeled_csv(input_path)
-    label_column = next(column for column in frame.columns if column.casefold() == "label")
-    labels = frame[label_column].astype("string").str.strip()
-    valid_label = labels.notna() & labels.ne("") & labels.str.upper().ne("NAN")
-    valid_rows = frame.loc[valid_label].reset_index(drop=True)
-    labels = labels.loc[valid_label].reset_index(drop=True)
-    y_attack = labels.str.upper().ne("BENIGN").astype(np.int8).to_numpy()
-
     rf_artifact = joblib.load(RF_PATH)
     if_artifact = joblib.load(IF_PATH)
     generalized_artifact = joblib.load(GENERALIZED_PATH) if GENERALIZED_PATH.exists() else None
@@ -293,6 +229,14 @@ def main() -> int:
         list(generalized_artifact["feature_columns"])
         if generalized_artifact is not None else []
     )
+    frame = read_labeled_csv(input_path, (*rf_columns, *if_columns, *generalized_columns))
+    capture_labels = normalize_flow_labels(frame["Label"])
+    valid_label = capture_labels.notna()
+    if not valid_label.any():
+        raise ValueError("The input CSV contains no labeled flows.")
+    valid_rows = frame.loc[valid_label].reset_index(drop=True)
+    labels = capture_labels.loc[valid_label].reset_index(drop=True)
+    y_attack = labels.ne("BENIGN").to_numpy(dtype=np.int8)
     training_reference = inspect_training_reference(rf_columns)
 
     schema_status = {}
@@ -321,13 +265,13 @@ def main() -> int:
     output_counts = {}
     imputation_counts = {}
     predictions = {}
-    model_classes = list(rf_artifact["model"].classes_)
+    model_classes = normalize_flow_labels(rf_artifact["model"].classes_).dropna().unique().tolist()
     report_lines = [
         "Argus labeled CSV evaluation",
         "==================================",
         f"Input: {input_path}",
         f"Rows: {len(frame):,}; labeled rows: {len(valid_rows):,}; excluded unlabeled rows: {len(frame) - len(valid_rows):,}",
-        f"Original columns: {len(frame.columns)}",
+        f"Normalized columns: {len(frame.columns)}",
         "",
         "Ground-truth label distribution:",
     ]
@@ -367,7 +311,7 @@ def main() -> int:
         if bad_medians:
             raise ValueError(f"Random Forest artifact has invalid medians: {bad_medians}")
         rf_input = numeric.fillna(medians).astype("float32")
-        rf_pred = rf_artifact["model"].predict(rf_input)
+        rf_pred = normalize_flow_labels(rf_artifact["model"].predict(rf_input))
         predictions["Random Forest"] = pd.Series(rf_pred)
         output_counts["Random Forest"] = Counter(map(str, rf_pred))
         imputation_counts["Random Forest"] = missing_cells
@@ -451,7 +395,7 @@ def main() -> int:
         imputer = generalized_artifact["imputer"]
         binary_input = imputer.transform(numeric).astype("float32")
         generalized_model = generalized_artifact["model"]
-        scores = generalized_model.predict_proba(binary_input)[:, 1]
+        scores = HybridNIDS._positive_class_probability(generalized_model, binary_input)
         threshold = float(generalized_artifact["decision_threshold"])
         binary_pred = (scores > threshold).astype(np.int8)
         predictions["Learned binary classifier"] = pd.Series(binary_pred)
@@ -521,34 +465,43 @@ def main() -> int:
         report_lines.extend(["", f"Isolation Forest skipped: {schema_status['Isolation Forest']}"])
 
     # Rule comparisons are explicitly separate from learned models.
-    label_for_rules = labels.reset_index(drop=True)
-    source_counts = source_flows_per_minute(valid_rows)
-    behavior = _source_minute_indicators(valid_rows)
-    burst_threshold = int(generalized_artifact.get("source_burst_threshold", 0)) if generalized_artifact else 0
-    burst_flow_flags = source_counts > burst_threshold
-    multiport_flow_flags = (
-        burst_flow_flags
-        & (behavior["ports"] > PORT_DIVERSITY_THRESHOLD)
-    )
+    metadata = behavioral_flow_metadata(frame)
+    source_counts = source_flows_per_minute(frame, metadata=metadata)
+    behavior = source_minute_indicators(frame, metadata=metadata)
+    saved_threshold = generalized_artifact.get("source_burst_threshold") if generalized_artifact else None
+    burst_threshold = int(saved_threshold) if saved_threshold is not None else None
+    scored_rows = valid_label.to_numpy()
+    burst_flow_flags = np.zeros(len(valid_rows), dtype=bool)
+    multiport_flow_flags = np.zeros(len(valid_rows), dtype=bool)
+    if burst_threshold is not None:
+        burst_flow_flags = source_counts[scored_rows] > burst_threshold
+        multiport_flow_flags = high_rate_multiport_flags(
+            source_counts[scored_rows], behavior["ports"][scored_rows], burst_threshold
+        )
     burst_metrics = evaluate_flow_rule(y_attack, burst_flow_flags)
     multiport_metrics = evaluate_flow_rule(y_attack, multiport_flow_flags)
     events, invalid_event_rows = build_event_table(
-        valid_rows,
-        label_for_rules,
+        frame,
+        capture_labels,
         source_counts,
         behavior["ports"],
         behavior["destinations"],
         burst_threshold,
+        metadata=metadata,
+    )
+    source_threshold_text = (
+        f">{burst_threshold:,} rows per source/minute" if burst_threshold is not None else "unavailable"
     )
     report_lines.extend([
         "",
         "Behavioral rules (heuristics; not model predictions):",
-        f"  Source-flow threshold: >{burst_threshold:,} rows per source/minute; port-diversity threshold: >{PORT_DIVERSITY_THRESHOLD} unique destination ports per source/minute.",
+        f"  Source-flow threshold: {source_threshold_text}; port-diversity threshold: >{PORT_DIVERSITY_THRESHOLD} unique destination ports per source/minute.",
+        "  Rule windows use all capture rows. Flow-level metrics use labeled rows.",
         f"  Flow rows matched source-burst rule: {int(burst_flow_flags.sum()):,}",
         *summarize_binary("  Source-burst flow-level comparison:", burst_metrics),
         f"  Flow rows matched combined high-rate/multiport heuristic: {int(multiport_flow_flags.sum()):,}",
         *summarize_binary("  High-rate/multiport flow-level comparison:", multiport_metrics),
-            f"  Source-minute groups: {len(events):,}; rows excluded from event grouping for missing source/time: {invalid_event_rows:,}",
+        f"  Source-minute groups with labeled flows: {len(events):,}; labeled rows without usable source/time: {invalid_event_rows:,}",
     ])
     if not events.empty:
         alert_events = events.loc[
@@ -570,7 +523,7 @@ def main() -> int:
                 reasons.append("destination-port-diversity threshold exceeded")
             report_lines.append(
                 f"    source={event['source_ip']}; window={event['window_start']} to {event['window_end']}; "
-                f"flows={int(event['flow_count']):,}; "
+                f"flows={int(event['flow_count']):,}; labeled_flows={int(event['labeled_flow_count']):,}; "
                 f"unique_dst_ports={int(event['unique_destination_ports']):,}; "
                 f"unique_dst_ips={int(event['unique_destination_ips']):,}; "
                 f"top_dst={event['top_destination_ips']}; top_ports={event['top_destination_ports']}; "
@@ -585,7 +538,7 @@ def main() -> int:
         "",
         "Count consistency:",
         f"  Rows evaluated by each available detector: {len(valid_rows):,}",
-        f"  Label rows excluded (missing/blank/NaN): {len(frame) - len(valid_rows):,}",
+        f"  Rows without a usable label: {len(frame) - len(valid_rows):,}",
         "  Prediction counts above sum to the rows evaluated for that detector; "
         "heuristic event counts are deduplicated source-minute groups and must not "
         "be added to flow-level model/anomaly counts.",

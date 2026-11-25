@@ -1,0 +1,135 @@
+.lifecycle-workspace { display: grid; gap: 16px; }
+
+.lifecycle-intro {
+  min-width: 0;
+  background: radial-gradient(ellipse at 98% 0%, var(--cyan-bg), transparent 57%), var(--surface);
+}
+
+.lifecycle-intro h2,
+.lifecycle-panel h2,
+.lifecycle-panel h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-family: var(--sora);
+}
+
+.lifecycle-intro h2 { font-size: clamp(1.25rem, 2.5vw, 1.65rem); }
+.lifecycle-panel h2 { font-size: 1.16rem; }
+.lifecycle-panel h3 { font-size: 0.97rem; }
+.lifecycle-workspace h2 svg, .lifecycle-workspace h3 svg { color: var(--accent); flex: 0 0 auto; }
+
+.lifecycle-heading, .lifecycle-feature-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.lifecycle-panel { display: grid; gap: 12px; min-width: 0; }
+.lifecycle-meta, .lifecycle-muted, .lifecycle-message, .lifecycle-reference { color: var(--text-3); font-size: 0.86rem; }
+.lifecycle-meta, .lifecycle-capture-name { margin: 0; }
+.lifecycle-intro > .lifecycle-meta { margin: 8px 0 10px; }
+.lifecycle-capture-name { color: var(--text-2); overflow-wrap: anywhere; }
+.lifecycle-reference { overflow-wrap: anywhere; }
+.lifecycle-workspace code { font-family: var(--mono); }
+.lifecycle-panel .lifecycle-error { color: var(--danger); font-size: 0.88rem; }
+
+.lifecycle-roles, .lifecycle-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.lifecycle-roles > div, .lifecycle-metrics > div, .lifecycle-feature, .lifecycle-history li {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.lifecycle-roles dt, .lifecycle-metrics dt {
+  margin-bottom: 4px;
+  color: var(--text-3);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.lifecycle-roles dd, .lifecycle-metrics dd { margin: 0; color: var(--text); }
+.lifecycle-artifact { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.lifecycle-artifact strong { font-size: 0.88rem; }
+.lifecycle-artifact code { color: var(--text-3); font-size: 0.72rem; }
+.lifecycle-metrics dd { font: 650 1.06rem var(--mono); }
+.lifecycle-metrics small, .lifecycle-table small { color: var(--text-3); font-size: 0.76rem; }
+
+.lifecycle-drift, .lifecycle-shadow-comparison, .lifecycle-history {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 13px;
+}
+
+.lifecycle-drift p, .lifecycle-shadow-comparison p, .lifecycle-history p { margin: 0; }
+.lifecycle-drift-grid, .lifecycle-history ol { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.lifecycle-drift-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lifecycle-feature { display: grid; align-content: start; gap: 7px; }
+.lifecycle-feature h4 { margin: 0; color: var(--text); font-size: 0.91rem; }
+.lifecycle-feature-heading strong { color: var(--accent); font: 700 1rem var(--mono); }
+.lifecycle-feature progress {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  border: 0;
+  color: var(--accent);
+  background: var(--surface-3);
+  accent-color: var(--accent);
+}
+
+.lifecycle-feature progress::-webkit-progress-bar { background: var(--surface-3); }
+.lifecycle-feature progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.lifecycle-feature progress::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+.lifecycle-details > summary { width: fit-content; color: var(--text-2); font-size: 0.8rem; cursor: pointer; }
+.lifecycle-details[open] { overflow-x: auto; }
+.lifecycle-table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 0.81rem; }
+.lifecycle-table th, .lifecycle-table td { padding: 6px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+.lifecycle-table th { color: var(--text-2); font-weight: 600; }
+.lifecycle-table td { color: var(--text); }
+
+.lifecycle-token { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; }
+.lifecycle-token label { width: min(100%, 350px); }
+.lifecycle-token label, .lifecycle-form label { display: grid; gap: 5px; color: var(--text-2); font-size: 0.86rem; }
+.lifecycle-token input, .lifecycle-form textarea, .lifecycle-form select {
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface-2);
+  font: inherit;
+}
+
+.lifecycle-form textarea { resize: vertical; }
+.lifecycle-workspace :where(input, textarea, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lifecycle-form fieldset { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lifecycle-form label { max-width: 630px; }
+.lifecycle-form p { margin: 0; }
+.lifecycle-form button { justify-self: start; }
+.lifecycle-history li { display: grid; gap: 6px; }
+.lifecycle-history p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.lifecycle-history small { color: var(--text-3); }
+.lifecycle-change { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.lifecycle-change p { margin-bottom: 5px; color: var(--text-2); font-size: 0.8rem; }
+.lifecycle-change .lifecycle-roles { grid-template-columns: minmax(0, 1fr); }
+
+@media (max-width: 640px) {
+  .lifecycle-drift-grid, .lifecycle-change { grid-template-columns: minmax(0, 1fr); }
+  .lifecycle-heading { align-items: start; }
+}

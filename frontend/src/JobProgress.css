@@ -1,0 +1,88 @@
+.analysis-job-progress {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-md);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.analysis-job-progress[data-status="completed"] { border-color: var(--ok-border); }
+.analysis-job-progress[data-status="failed"],
+.analysis-job-progress[data-status="expired"] { border-color: var(--danger-border); }
+
+.analysis-job-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.analysis-job-header > div { min-width: 0; }
+
+.analysis-job-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.analysis-job-progress[data-status="failed"] .analysis-job-icon,
+.analysis-job-progress[data-status="expired"] .analysis-job-icon { color: var(--danger); }
+
+.analysis-job-stage {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.analysis-job-name,
+.analysis-upload-meter span,
+.analysis-job-note {
+  color: var(--text-3);
+  font: 0.78rem/1.45 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.analysis-upload-meter {
+  display: grid;
+  gap: 5px;
+}
+
+.analysis-upload-meter progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+
+.analysis-work-meter {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-4);
+}
+
+.analysis-work-meter::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--accent));
+  animation: analysis-job-pulse 1600ms ease-in-out infinite;
+}
+
+.analysis-cancel-button {
+  width: fit-content;
+  justify-self: start;
+}
+
+@keyframes analysis-job-pulse {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analysis-work-meter::after { animation: none; }
+}

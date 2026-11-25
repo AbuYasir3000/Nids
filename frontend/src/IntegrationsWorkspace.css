@@ -1,0 +1,81 @@
+.integration-workspace {
+  display: grid;
+  gap: 16px;
+}
+
+.integration-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.integration-intro {
+  background: radial-gradient(ellipse at 95% 5%, var(--cyan-bg), transparent 65%), var(--surface);
+}
+
+.integration-intro h2, .integration-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 5px;
+  font: 650 1.15rem/1.3 var(--sora);
+}
+
+.integration-intro h2 { font-size: clamp(1.25rem, 2.5vw, 1.65rem); }
+.integration-intro h2 svg, .integration-panel h2 svg { color: var(--accent); }
+.integration-intro p, .integration-panel p { color: var(--text-3); }
+.integration-panel { display: grid; gap: 10px; min-width: 0; }
+.integration-panel > .export-csv-btn { justify-self: start; }
+.integration-panel .integration-capture { overflow-wrap: anywhere; color: var(--text); }
+
+.integration-key {
+  display: grid;
+  gap: 5px;
+  max-width: 380px;
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 0.84rem;
+}
+
+.integration-key span { display: flex; align-items: center; gap: 5px; }
+.integration-key svg { color: var(--accent); }
+.integration-key input {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--mono);
+}
+
+.integration-key input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.integration-snapshots { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.integration-snapshots li, .integration-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-md);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+
+.integration-snapshots li > div { display: grid; flex: 1 1 180px; gap: 2px; min-width: 0; }
+.integration-snapshots span, .integration-receipt span, .integration-message, .integration-error {
+  color: var(--text-3);
+  font-size: 0.83rem;
+}
+.integration-panel .integration-error { color: var(--danger); }
+.integration-message code, .integration-receipt code { font-family: var(--mono); overflow-wrap: anywhere; }
+.integration-receipt code { flex: 1 0 100%; }
+
+@media (max-width: 740px) {
+  .integration-grid { grid-template-columns: minmax(0, 1fr); }
+}

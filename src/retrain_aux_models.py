@@ -23,10 +23,10 @@ from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
 
-try:
-    from train_rf_with_pcap import LABEL_FIX, load_capture, numeric
-except ImportError:
-    from .train_rf_with_pcap import LABEL_FIX, load_capture, numeric
+if __package__:
+    from .train_rf_with_pcap import load_capture, load_labelled_sample, numeric
+else:
+    from train_rf_with_pcap import load_capture, load_labelled_sample, numeric
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
@@ -48,11 +48,10 @@ def main():
     old_gen = joblib.load(MODELS / "novel_attack_generalizer.joblib")
     gen_cols = list(old_gen["feature_columns"])
 
-    cic = pd.read_csv(a.sample, low_memory=False)
-    cic.columns = cic.columns.str.strip()
-    cic["Label"] = cic["Label"].astype(str).str.strip().replace(LABEL_FIX)
+    feature_columns = list(dict.fromkeys([*cols, *gen_cols]))
+    cic = load_labelled_sample(a.sample, feature_columns)
     cic["is_attack"] = (cic["Label"] != "BENIGN").astype(int)
-    cap, cap_train, cap_test, held = load_capture(a.flows, a.scanner_ip, sorted(set(cols) | set(gen_cols)))
+    cap, cap_train, cap_test, held = load_capture(a.flows, a.scanner_ip, feature_columns)
     cap["is_attack"] = (cap["Label"] != "BENIGN").astype(int)
     cap_train = cap.loc[cap_train.index]
     cap_test = cap.loc[cap_test.index]

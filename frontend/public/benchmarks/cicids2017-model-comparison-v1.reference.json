@@ -1,0 +1,424 @@
+{
+  "benchmark_version": "cicids2017-three-models-v1",
+  "dataset_sha256": "4897799f7642e2fb4dec5b0bab1fbdd7e579c145b08c9763c8a4c6f389104303",
+  "dataset_version": "cicids2017-sample-v1",
+  "decision_rule": {
+    "comparison": ">=",
+    "positive_class": "ATTACK (any non-BENIGN label)",
+    "threshold": 0.5
+  },
+  "interval_method": "95% Wilson score intervals within capture flows",
+  "manifest_sha256": "a9f703ce28fe067518e232d8f31f8e889ad55775370b71fb5b793e2137d06262",
+  "models": {
+    "deep_learning": {
+      "by_capture": {
+        "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+          "accuracy": 0.8064375,
+          "accuracy_interval_95": [
+            0.8002423680526624,
+            0.8124855213876142
+          ],
+          "attack_precision": 0.9865052589799563,
+          "attack_recall": 0.621375,
+          "attack_recall_interval_95": [
+            0.6106903274935105,
+            0.6319431641856387
+          ],
+          "available": true,
+          "balanced_accuracy": 0.8064375,
+          "benign_false_positive_rate": 0.0085,
+          "benign_false_positive_rate_interval_95": [
+            0.0067109120037544615,
+            0.010760880702306798
+          ],
+          "confusion_matrix": [
+            [
+              7932,
+              68
+            ],
+            [
+              3029,
+              4971
+            ]
+          ],
+          "evaluated_rows": 16000
+        },
+        "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+          "accuracy": 0.49375,
+          "accuracy_interval_95": [
+            0.4860055972584623,
+            0.5014974031608672
+          ],
+          "attack_precision": 0.1794871794871795,
+          "attack_recall": 0.0035,
+          "attack_recall_interval_95": [
+            0.0024227212437737304,
+            0.00505387098116913
+          ],
+          "available": true,
+          "balanced_accuracy": 0.49374999999999997,
+          "benign_false_positive_rate": 0.016,
+          "benign_false_positive_rate_interval_95": [
+            0.013473615092067945,
+            0.018990978335670913
+          ],
+          "confusion_matrix": [
+            [
+              7872,
+              128
+            ],
+            [
+              7972,
+              28
+            ]
+          ],
+          "evaluated_rows": 16000
+        }
+      },
+      "label": "Deep Learning",
+      "model": {
+        "converged": false,
+        "iterations": 35,
+        "name": "MLPClassifier",
+        "parameters": {
+          "activation": "relu",
+          "alpha": 0.0001,
+          "batch_size": 512,
+          "early_stopping": false,
+          "hidden_layer_sizes": [
+            64,
+            32,
+            16
+          ],
+          "learning_rate_init": 0.001,
+          "max_iter": 35,
+          "n_iter_no_change": 8,
+          "random_state": 409,
+          "solver": "adam",
+          "tol": 0.0001
+        },
+        "preprocessing": {
+          "fit_split": "train",
+          "imputer": "median",
+          "scaler": "standard"
+        },
+        "score_kind": "attack_probability"
+      },
+      "overall": {
+        "accuracy": 0.65009375,
+        "accuracy_interval_95": [
+          0.6448504072049429,
+          0.6553010609355311
+        ],
+        "attack_precision": 0.9622714148219442,
+        "attack_recall": 0.3124375,
+        "attack_recall_interval_95": [
+          0.30530156679991316,
+          0.31966347578416393
+        ],
+        "available": true,
+        "balanced_accuracy": 0.65009375,
+        "benign_false_positive_rate": 0.01225,
+        "benign_false_positive_rate_interval_95": [
+          0.010658832297877082,
+          0.014075320426594063
+        ],
+        "confusion_matrix": [
+          [
+            15804,
+            196
+          ],
+          [
+            11001,
+            4999
+          ]
+        ],
+        "evaluated_rows": 32000
+      }
+    },
+    "linear_regression": {
+      "by_capture": {
+        "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+          "accuracy": 0.768,
+          "accuracy_interval_95": [
+            0.7613956132594725,
+            0.7744757287596803
+          ],
+          "attack_precision": 0.8845050215208035,
+          "attack_recall": 0.6165,
+          "attack_recall_interval_95": [
+            0.6057915238734326,
+            0.6270966473366263
+          ],
+          "available": true,
+          "balanced_accuracy": 0.768,
+          "benign_false_positive_rate": 0.0805,
+          "benign_false_positive_rate_interval_95": [
+            0.07473757787552535,
+            0.08666510175864087
+          ],
+          "confusion_matrix": [
+            [
+              7356,
+              644
+            ],
+            [
+              3068,
+              4932
+            ]
+          ],
+          "evaluated_rows": 16000
+        },
+        "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+          "accuracy": 0.8323125,
+          "accuracy_interval_95": [
+            0.8264441708860455,
+            0.838021296818207
+          ],
+          "attack_precision": 0.8845653117315203,
+          "attack_recall": 0.764375,
+          "attack_recall_interval_95": [
+            0.7549498199914566,
+            0.7735464054476788
+          ],
+          "available": true,
+          "balanced_accuracy": 0.8323125,
+          "benign_false_positive_rate": 0.09975,
+          "benign_false_positive_rate_interval_95": [
+            0.09337425846016277,
+            0.10650994302630928
+          ],
+          "confusion_matrix": [
+            [
+              7202,
+              798
+            ],
+            [
+              1885,
+              6115
+            ]
+          ],
+          "evaluated_rows": 16000
+        }
+      },
+      "label": "Linear Regression",
+      "model": {
+        "name": "LinearRegression",
+        "parameters": {
+          "copy_X": true,
+          "fit_intercept": true,
+          "n_jobs": null,
+          "positive": false,
+          "tol": 1e-06
+        },
+        "preprocessing": {
+          "fit_split": "train",
+          "imputer": "median",
+          "scaler": "standard"
+        },
+        "score_kind": "least_squares_score"
+      },
+      "overall": {
+        "accuracy": 0.80015625,
+        "accuracy_interval_95": [
+          0.795739008497827,
+          0.8045014352850697
+        ],
+        "attack_precision": 0.8845383937865321,
+        "attack_recall": 0.6904375,
+        "attack_recall_interval_95": [
+          0.6832290158540025,
+          0.6975545613690288
+        ],
+        "available": true,
+        "balanced_accuracy": 0.80015625,
+        "benign_false_positive_rate": 0.090125,
+        "benign_false_positive_rate_interval_95": [
+          0.08578570119054475,
+          0.0946610663090813
+        ],
+        "confusion_matrix": [
+          [
+            14558,
+            1442
+          ],
+          [
+            4953,
+            11047
+          ]
+        ],
+        "evaluated_rows": 32000
+      }
+    },
+    "random_forest": {
+      "by_capture": {
+        "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+          "accuracy": 0.7569375,
+          "accuracy_interval_95": [
+            0.7502300815269242,
+            0.7635215712344418
+          ],
+          "attack_precision": 0.989754586609483,
+          "attack_recall": 0.51925,
+          "attack_recall_interval_95": [
+            0.5082949761105755,
+            0.5301865457417303
+          ],
+          "available": true,
+          "balanced_accuracy": 0.7569375,
+          "benign_false_positive_rate": 0.005375,
+          "benign_false_positive_rate_interval_95": [
+            0.003993065400810048,
+            0.007231727004552211
+          ],
+          "confusion_matrix": [
+            [
+              7957,
+              43
+            ],
+            [
+              3846,
+              4154
+            ]
+          ],
+          "evaluated_rows": 16000
+        },
+        "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+          "accuracy": 0.4961875,
+          "accuracy_interval_95": [
+            0.4884421322450168,
+            0.5039346980107742
+          ],
+          "attack_precision": 0.20952380952380953,
+          "attack_recall": 0.00275,
+          "attack_recall_interval_95": [
+            0.001816822138031762,
+            0.004160490014743338
+          ],
+          "available": true,
+          "balanced_accuracy": 0.4961875,
+          "benign_false_positive_rate": 0.010375,
+          "benign_false_positive_rate_interval_95": [
+            0.00837771916503676,
+            0.012842273721443899
+          ],
+          "confusion_matrix": [
+            [
+              7917,
+              83
+            ],
+            [
+              7978,
+              22
+            ]
+          ],
+          "evaluated_rows": 16000
+        }
+      },
+      "label": "Random Forest",
+      "model": {
+        "estimator": "RandomForestClassifier",
+        "imputation": "Training median",
+        "parameters": {
+          "class_weight": "balanced_subsample",
+          "max_depth": 14,
+          "min_samples_leaf": 2,
+          "n_estimators": 40,
+          "n_jobs": 1,
+          "random_state": 409
+        },
+        "score": "Estimated attack probability"
+      },
+      "overall": {
+        "accuracy": 0.6265625,
+        "accuracy_interval_95": [
+          0.6212477464853707,
+          0.6318468706224618
+        ],
+        "attack_precision": 0.9707112970711297,
+        "attack_recall": 0.261,
+        "attack_recall_interval_95": [
+          0.25425290466789396,
+          0.26786183136726466
+        ],
+        "available": true,
+        "balanced_accuracy": 0.6265625,
+        "benign_false_positive_rate": 0.007875,
+        "benign_false_positive_rate_interval_95": [
+          0.00661859669146656,
+          0.009367656326535207
+        ],
+        "confusion_matrix": [
+          [
+            15874,
+            126
+          ],
+          [
+            11824,
+            4176
+          ]
+        ],
+        "evaluated_rows": 32000
+      }
+    }
+  },
+  "preprocessing": {
+    "feature_count": 80,
+    "fit_split": "train"
+  },
+  "runtime": {
+    "packages": {
+      "cloudpickle": "3.1.2",
+      "joblib": "1.6.0",
+      "narwhals": "2.28.0",
+      "numpy": "2.5.0",
+      "pandas": "3.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "six": "1.17.0",
+      "threadpoolctl": "3.7.0"
+    },
+    "python": "3.13"
+  },
+  "schema_version": 1,
+  "split_version": "cicids2017-capture-split-v1",
+  "test": {
+    "captures": {
+      "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": 16000,
+      "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": 16000
+    },
+    "labels": {
+      "BENIGN": 16000,
+      "DDoS": 8000,
+      "PortScan": 8000
+    },
+    "rows": 32000
+  },
+  "train": {
+    "captures": {
+      "Friday-WorkingHours-Morning.pcap_ISCX.csv": 9966,
+      "Monday-WorkingHours.pcap_ISCX.csv": 8000,
+      "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": 8036,
+      "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": 10180,
+      "Tuesday-WorkingHours.pcap_ISCX.csv": 21835,
+      "Wednesday-workingHours.pcap_ISCX.csv": 35306
+    },
+    "labels": {
+      "BENIGN": 48000,
+      "Bot": 1966,
+      "DoS GoldenEye": 8000,
+      "DoS Hulk": 8000,
+      "DoS Slowhttptest": 5499,
+      "DoS slowloris": 5796,
+      "FTP-Patator": 7938,
+      "Heartbleed": 11,
+      "Infiltration": 36,
+      "SSH-Patator": 5897,
+      "Web Attack – Brute Force": 1507,
+      "Web Attack – Sql Injection": 21,
+      "Web Attack – XSS": 652
+    },
+    "rows": 93323
+  }
+}

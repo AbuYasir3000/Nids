@@ -18,6 +18,13 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
+if __package__:
+    from .flow_contract import normalize_flow_labels, read_flow_csv
+    from .pcap_converter import normalize_flow_columns
+else:
+    from flow_contract import normalize_flow_labels, read_flow_csv
+    from pcap_converter import normalize_flow_columns
+
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -41,14 +48,17 @@ def main():
         return
 
     print("Loading dataset...")
-    df = pd.read_csv(DATA_FILE, low_memory=False)
-    df.columns = df.columns.str.strip()
+    saved_rf = joblib.load(MODEL_DIR / "random_forest.joblib")
+    feature_columns = saved_rf["feature_columns"]
+    df = normalize_flow_columns(
+        read_flow_csv(DATA_FILE, low_memory=False), feature_columns, convert_time_units=False
+    )
 
     if "Label" not in df.columns:
         print("ERROR: Label column not found.")
         return
 
-    labels = df["Label"].astype("string").str.strip()
+    labels = normalize_flow_labels(df["Label"])
 
     excluded = [
         "Flow ID",
@@ -67,14 +77,12 @@ def main():
     X = X.dropna(axis=1, how="all")
 
     # Match the same feature columns and order used by Random Forest.
-    saved_rf = joblib.load(MODEL_DIR / "random_forest.joblib")
-    feature_columns = saved_rf["feature_columns"]
     medians = pd.Series(saved_rf["medians"])
 
     X = X.reindex(columns=feature_columns)
     X = X.fillna(medians).fillna(0).astype("float32")
 
-    valid_labels = labels.notna() & labels.ne("")
+    valid_labels = labels.notna()
     X = X.loc[valid_labels].reset_index(drop=True)
     labels = labels.loc[valid_labels].reset_index(drop=True)
 

@@ -13,6 +13,7 @@ fastapi = "^0.110.0"
 ujson = "^5.9.1"
 scikit-learn = "^1.5.0"
 joblib = "^1.4.0"
+pandas = ">=2.0"
 shap = "^0.45.1"
 uvicorn = {extras = ["standard"], version = "^0.30.0"}
 

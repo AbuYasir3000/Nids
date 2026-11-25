@@ -13,10 +13,16 @@ import cic_compat  # noqa: E402
 
 def _syn():
     # 14 Ethernet + 20 IP + 24 TCP (MSS option) = 58-byte frame, no payload.
-    packet = (scapy.Ether() / scapy.IP(src="1.1.1.1", dst="2.2.2.2")
-              / scapy.TCP(sport=1, dport=80, flags="S", options=[("MSS", 1460)]))
+    packet = _ether() / scapy.TCP(sport=12345, dport=80, flags="S", options=[("MSS", 1460)])
     # Round-trip so header fields are parsed like packets read from a pcap.
     return scapy.Ether(bytes(packet))
+
+
+def _ether():
+    return (
+        scapy.Ether(src="02:00:00:00:00:01", dst="02:00:00:00:00:02")
+        / scapy.IP(src="192.0.2.1", dst="192.0.2.2")
+    )
 
 
 def test_payload_length_ignores_headers():
@@ -31,9 +37,36 @@ def test_payload_length_counts_tcp_data():
 
 
 def test_udp_payload_and_header():
-    packet = scapy.Ether() / scapy.IP() / scapy.UDP() / scapy.Raw(b"abc")
+    packet = _ether() / scapy.UDP() / scapy.Raw(b"abc")
     assert len(cic_compat._PayloadLenPacket(packet)) == 3
     assert cic_compat._transport_header_len(packet) == 8
+
+
+@pytest.mark.parametrize(
+    ("transport", "data", "expected"),
+    [
+        (scapy.TCP(sport=12345, dport=80, flags="A"), b"", 0),
+        (scapy.TCP(sport=12345, dport=80, flags="PA"), b"ab\x00\x00", 4),
+        (scapy.UDP(sport=12345, dport=9000), b"data", 4),
+        (scapy.ICMP(), b"data", 12),
+    ],
+)
+def test_payload_length_ignores_ethernet_padding(transport, data, expected):
+    packet = _ether() / transport
+    if data:
+        packet /= data
+    wire = bytes(packet)
+    padded = scapy.Ether(wire.ljust(60, b"\x00"))
+    assert scapy.Padding in padded
+    assert len(cic_compat._PayloadLenPacket(padded)) == expected
+    assert bytes(padded) == wire.ljust(60, b"\x00")
+
+
+def test_payload_length_counts_only_captured_bytes():
+    wire = bytes(_ether() / scapy.TCP() / b"partial")
+    truncated = scapy.Ether(wire[:-4])
+
+    assert len(cic_compat._PayloadLenPacket(truncated)) == 3
 
 
 def test_tcp_header_length_uses_data_offset():

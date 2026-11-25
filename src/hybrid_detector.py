@@ -1,20 +1,29 @@
+from copy import copy
+import os
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 
 try:
+    from .detection_policy import read_threshold_calibration
+    from .flow_contract import PACKET_COUNT_FEATURES, normalize_flow_labels, normalize_packet_counts
+    from .model_provenance import load_model_artifact
     from .traffic_features import (
-        high_rate_multiport_flags, source_flows_per_minute, target_flood_analysis,
+        behavioral_flow_metadata, high_rate_multiport_flags, source_flows_per_minute,
+        source_minute_indicators as _source_minute_indicators, target_flood_analysis,
     )
 except ImportError:
+    from detection_policy import read_threshold_calibration
+    from flow_contract import PACKET_COUNT_FEATURES, normalize_flow_labels, normalize_packet_counts
+    from model_provenance import load_model_artifact
     from traffic_features import (
-        high_rate_multiport_flags, source_flows_per_minute, target_flood_analysis,
+        behavioral_flow_metadata, high_rate_multiport_flags, source_flows_per_minute,
+        source_minute_indicators as _source_minute_indicators, target_flood_analysis,
     )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-MODEL_DIR = PROJECT_ROOT / "models"
+MODEL_DIR = Path(os.getenv("NETRA_MODEL_DIR") or PROJECT_ROOT / "models").expanduser()
 
 # Prefer the newest retrained Random Forest when present: v3 (adds UDPLag), then
 # v2 (adds a scan capture), then the original. Delete or rename the v3/v2 files
@@ -31,8 +40,12 @@ IF_PATH = MODEL_DIR / "isolation_forest.joblib"
 GENERALIZED_PATH = MODEL_DIR / "novel_attack_generalizer.joblib"
 
 
+class FlowFeatureInputError(ValueError):
+    """Required model features are missing or unusable in the input capture."""
+
+
 class HybridNIDS:
-    def __init__(self, load_models: bool = True):
+    def __init__(self, load_models: bool = True, *, rf_path: Path | None = None):
         # Initialize model attributes to None; they will be loaded on demand.
         self.rf_model = None
         self.if_model = None
@@ -46,30 +59,50 @@ class HybridNIDS:
         self.generalized_feature_columns = []
         self.generalized_threshold = None
         self.source_burst_threshold = None
+        self.model_artifacts = {}
+        self.model_fingerprints = {}
+        self.threshold_calibration = {}
 
         if load_models:
-            self._load_models()
-    
-    def _load_models(self):
-        """Load all model artifacts from disk.
+            self._load_models(rf_path)
 
-        This method performs the same validation as the original eager loading logic.
-        """
-        if not RF_PATH.exists():
-            raise FileNotFoundError(f"Random Forest not found: {RF_PATH}")
-        if not IF_PATH.exists():
-            raise FileNotFoundError(f"Isolation Forest not found: {IF_PATH}")
-
-        print("Loading Random Forest...")
-        rf_data = joblib.load(RF_PATH)
+    def _load_random_forest(self, path):
+        rf_data, rf_fingerprint = load_model_artifact(path)
         self.rf_model = rf_data["model"]
         self.feature_columns = rf_data["feature_columns"]
         self.medians = pd.Series(rf_data["medians"])
         self._validate_artifact_schema("Random Forest", self.feature_columns)
         self._validate_feature_count("Random Forest", self.rf_model, self.feature_columns)
+        self.model_artifacts["random_forest"] = path.name
+        self.model_fingerprints["random_forest"] = rf_fingerprint
+
+    def with_random_forest(self, path):
+        """Create a detector with a different forest and the same auxiliary models."""
+        candidate = copy(self)
+        candidate.model_artifacts = self.model_artifacts.copy()
+        candidate.model_fingerprints = self.model_fingerprints.copy()
+        candidate._load_random_forest(Path(path))
+        if list(candidate.feature_columns) != list(self.feature_columns):
+            raise ValueError("Random Forest feature order differs from the active schema.")
+        medians = self._checked_medians(candidate.feature_columns, candidate.medians, "Random Forest")
+        probe = medians.to_frame().T.astype("float32")
+        if candidate._random_forest_labels(probe).isna().any():
+            raise ValueError("Random Forest artifact did not produce a valid class label.")
+        return candidate
+
+    def _load_models(self, rf_path=None):
+        """Load the selected forest and the existing auxiliary model artifacts."""
+        rf_path = Path(rf_path) if rf_path is not None else RF_PATH
+        if not rf_path.exists():
+            raise FileNotFoundError(f"Random Forest not found: {rf_path}")
+        if not IF_PATH.exists():
+            raise FileNotFoundError(f"Isolation Forest not found: {IF_PATH}")
+
+        print("Loading Random Forest...")
+        self._load_random_forest(rf_path)
 
         print("Loading Isolation Forest...")
-        if_data = joblib.load(IF_PATH)
+        if_data, if_fingerprint = load_model_artifact(IF_PATH)
         self.if_model = if_data["model"]
         self.if_scaler = if_data["scaler"]
         self.if_feature_columns = list(if_data["feature_columns"])
@@ -82,11 +115,13 @@ class HybridNIDS:
                 "Isolation Forest feature order differs from Random Forest; "
                 "separate feature alignment is required."
             )
+        self.model_artifacts["isolation_forest"] = IF_PATH.name
+        self.model_fingerprints["isolation_forest"] = if_fingerprint
 
         # Load optional generalized cross‑capture attack model
         if GENERALIZED_PATH.exists():
             print("Loading cross-capture attack model...")
-            generalized_data = joblib.load(GENERALIZED_PATH)
+            generalized_data, generalized_fingerprint = load_model_artifact(GENERALIZED_PATH)
             self.generalized_model = generalized_data["model"]
             self.generalized_imputer = generalized_data["imputer"]
             self.generalized_feature_columns = list(generalized_data["feature_columns"])
@@ -104,6 +139,9 @@ class HybridNIDS:
             self.source_burst_threshold = (
                 int(burst_threshold) if burst_threshold is not None else None
             )
+            self.model_artifacts["binary_classifier"] = GENERALIZED_PATH.name
+            self.model_fingerprints["binary_classifier"] = generalized_fingerprint
+            self.threshold_calibration = read_threshold_calibration(generalized_data)
 
         print("Hybrid NIDS loaded successfully.")
 
@@ -177,29 +215,34 @@ class HybridNIDS:
             )
 
     @staticmethod
+    def _checked_medians(feature_columns, medians, model_name):
+        saved_medians = pd.Series(medians).reindex(feature_columns)
+        valid = np.abs(saved_medians.to_numpy(dtype=float)) <= float(np.finfo(np.float32).max)
+        invalid_medians = saved_medians.index[~valid].tolist()
+        if invalid_medians:
+            raise ValueError(f"{model_name} artifact has no finite training medians for: {invalid_medians}")
+        return saved_medians
+
+    @staticmethod
     def _prepare_named_features(data, feature_columns, medians, model_name):
         missing = [column for column in feature_columns if column not in data.columns]
         if missing:
-            raise ValueError(
+            raise FlowFeatureInputError(
                 f"{model_name} input is missing required features: {missing}"
             )
         raw = data.loc[:, feature_columns].apply(pd.to_numeric, errors="coerce")
-        raw = raw.replace([np.inf, -np.inf], np.nan)
+        for column in PACKET_COUNT_FEATURES:
+            if column in raw.columns:
+                raw[column] = normalize_packet_counts(data[column])
+        max_model_value = float(np.finfo(np.float32).max)
+        raw = raw.where(raw.ge(-max_model_value) & raw.le(max_model_value))
         all_missing = raw.columns[raw.isna().all()].tolist()
         if all_missing:
-            raise ValueError(
+            raise FlowFeatureInputError(
                 f"{model_name} input features contain no usable numeric values: "
                 f"{all_missing}"
             )
-        saved_medians = pd.Series(medians).reindex(feature_columns)
-        invalid_medians = saved_medians.index[
-            ~np.isfinite(saved_medians.to_numpy(dtype=float))
-        ].tolist()
-        if invalid_medians:
-            raise ValueError(
-                f"{model_name} artifact has no finite training medians for: "
-                f"{invalid_medians}"
-            )
+        saved_medians = HybridNIDS._checked_medians(feature_columns, medians, model_name)
         imputed_counts = raw.isna().sum(axis=1).to_numpy()
         return raw.fillna(saved_medians).astype("float32"), imputed_counts
 
@@ -211,6 +254,13 @@ class HybridNIDS:
         )
         return features
 
+    def _random_forest_labels(self, features):
+        return normalize_flow_labels(pd.Series(self.rf_model.predict(features), index=features.index))
+
+    def predict_random_forest(self, data):
+        """Score only the Random Forest on input flows using its saved medians."""
+        return self._random_forest_labels(self.prepare_features(data))
+
     def predict(self, data):
         """Return known-class, anomaly, and optional generalized attack signals."""
         original = self._as_frame(data)
@@ -218,7 +268,7 @@ class HybridNIDS:
             original, self.feature_columns, self.medians, "Random Forest"
         )
 
-        rf_predictions = self.rf_model.predict(X)
+        rf_predictions = self._random_forest_labels(X).reset_index(drop=True)
         if_features, _ = self._prepare_named_features(
             original, self.if_feature_columns, self.if_medians, "Isolation Forest"
         )
@@ -227,7 +277,8 @@ class HybridNIDS:
         anomaly_scores = self.if_model.decision_function(X_scaled)
 
         is_anomaly = if_predictions == -1
-        source_counts = source_flows_per_minute(original)
+        metadata = behavioral_flow_metadata(original)
+        source_counts = source_flows_per_minute(original, metadata=metadata)
         results = pd.DataFrame({
             "predicted_class": rf_predictions,
             "is_anomaly": is_anomaly,
@@ -239,12 +290,8 @@ class HybridNIDS:
         # within this capture and avoid inventing network identifiers.
         metadata_aliases = {
             "flow_id": ("Flow ID", "flow_id"),
-            "source_ip": ("Source IP", "src_ip"),
-            "destination_ip": ("Destination IP", "dst_ip"),
             "source_port": ("Source Port", "src_port"),
-            "destination_port": ("Destination Port", "dst_port"),
             "protocol": ("Protocol", "protocol"),
-            "timestamp": ("Timestamp", "timestamp"),
         }
         results["flow_identifier"] = [f"flow-{index + 1:06d}" for index in range(len(original))]
         for output_column, candidates in metadata_aliases.items():
@@ -254,17 +301,34 @@ class HybridNIDS:
         if "flow_id" in results.columns:
             results["flow_identifier"] = results["flow_id"].fillna(results["flow_identifier"])
 
-        behavior = _source_minute_indicators(original)
+        for field in (
+            "source_ip", "destination_ip", "destination_port",
+            "forward_packet_count", "backward_packet_count",
+        ):
+            results[field] = metadata[field].reset_index(drop=True)
+        results["timestamp"] = [
+            timestamp.isoformat() if pd.notna(timestamp) else None
+            for timestamp in metadata["timestamp"]
+        ]
+        if "Flow Duration" in original.columns:
+            duration = pd.to_numeric(original["Flow Duration"], errors="coerce")
+            results["flow_duration_us"] = duration.where(
+                np.isfinite(duration) & duration.ge(0)
+            ).reset_index(drop=True)
+
+        behavior = _source_minute_indicators(original, metadata=metadata)
         results["unique_destination_ports_per_source_minute"] = behavior["ports"]
         results["unique_destination_ips_per_source_minute"] = behavior["destinations"]
         if self.source_burst_threshold is not None:
+            is_source_burst_alert = source_counts > self.source_burst_threshold
             is_high_rate_multiport = high_rate_multiport_flags(
                 source_counts, behavior["ports"], self.source_burst_threshold
             )
         else:
+            is_source_burst_alert = np.zeros(len(X), dtype=bool)
             is_high_rate_multiport = np.zeros(len(X), dtype=bool)
         results["is_high_rate_multiport_activity"] = is_high_rate_multiport
-        is_target_flood, _ = target_flood_analysis(original)
+        is_target_flood, _ = target_flood_analysis(original, metadata=metadata)
         results["is_target_flood_activity"] = is_target_flood
 
         if self.generalized_model is not None:
@@ -283,11 +347,6 @@ class HybridNIDS:
             is_model_generalized_attack = (
                 attack_probability > self.generalized_threshold
             )
-            is_source_burst_alert = (
-                source_counts > self.source_burst_threshold
-                if self.source_burst_threshold is not None
-                else np.zeros(len(X), dtype=bool)
-            )
             # Keep a learned attack prediction separate from the source-rate
             # heuristic. A busy source is only a behavioral signal; it is not
             # enough to label every flow in its time window as an attack.
@@ -295,13 +354,9 @@ class HybridNIDS:
         else:
             attack_probability = np.full(len(X), np.nan, dtype="float32")
             is_model_generalized_attack = np.zeros(len(X), dtype=bool)
-            is_source_burst_alert = np.zeros(len(X), dtype=bool)
             is_generalized_attack = np.zeros(len(X), dtype=bool)
 
-        known_attack = (
-            pd.Series(rf_predictions).astype(str).str.strip().str.upper()
-            .ne("BENIGN").to_numpy()
-        )
+        known_attack = rf_predictions.ne("BENIGN").fillna(False).to_numpy(dtype=bool)
         results["generalized_attack_probability"] = attack_probability
         results["binary_classifier_score"] = attack_probability
         results["binary_classifier_result"] = np.select(
@@ -343,7 +398,7 @@ class HybridNIDS:
                 "The calibrated binary classifier exceeded its saved decision threshold.",
                 "Source rate and destination-port diversity exceeded a CIC-calibrated heuristic; not a model prediction.",
                 "Source flows per minute exceeded a CIC-calibrated heuristic; not a model prediction.",
-                "Over 1,000 flows reached one target in a minute and 90% or more got no reply (uncalibrated development rule; not a model prediction).",
+                "More than 1,000 flows to one target had observed packet counts, and at least 90% of the minute’s flows had only one or two forward packets and no recorded reply.",
                 "Isolation Forest flagged this flow; no attack family is inferred.",
             ],
             default="No configured model or calibrated rule flagged this flow.",
@@ -355,34 +410,6 @@ class HybridNIDS:
         )
         results["hybrid_status"] = results["decision_label"]
         return results
-
-
-def _source_minute_indicators(data):
-    """Return observable port/IP diversity for each source-minute group."""
-    n = len(data)
-    ports = np.ones(n, dtype="int64")
-    destinations = np.ones(n, dtype="int64")
-    normalized = {str(column).strip().lower(): column for column in data.columns}
-    source_col = normalized.get("source ip") or normalized.get("src_ip")
-    timestamp_col = normalized.get("timestamp")
-    port_col = normalized.get("destination port") or normalized.get("dst_port")
-    destination_col = normalized.get("destination ip") or normalized.get("dst_ip")
-    if source_col is None or timestamp_col is None or n == 0:
-        return {"ports": ports, "destinations": destinations}
-    keys = pd.DataFrame(index=data.index)
-    keys["source"] = data[source_col].astype("string").str.strip()
-    keys["window"] = pd.to_datetime(data[timestamp_col], errors="coerce").dt.floor("min")
-    valid = keys["source"].notna() & keys["source"].ne("") & keys["window"].notna()
-    if valid.any():
-        groupers = [keys.loc[valid, "source"], keys.loc[valid, "window"]]
-        positions = np.flatnonzero(valid.to_numpy())
-        if port_col is not None:
-            counts = data.loc[valid].assign(_source=groupers[0].to_numpy(), _window=groupers[1].to_numpy()).groupby(["_source", "_window"])[port_col].transform("nunique").fillna(0).to_numpy()
-            ports[positions] = counts.astype("int64")
-        if destination_col is not None:
-            counts = data.loc[valid].assign(_source=groupers[0].to_numpy(), _window=groupers[1].to_numpy()).groupby(["_source", "_window"])[destination_col].transform("nunique").fillna(0).to_numpy()
-            destinations[positions] = counts.astype("int64")
-    return {"ports": ports, "destinations": destinations}
 
 
 def main():

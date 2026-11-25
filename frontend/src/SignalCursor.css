@@ -1,0 +1,99 @@
+.signal-cursor {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  pointer-events: none;
+  user-select: none;
+  --cursor-ink: #90ffe0;
+  --cursor-shadow: #111d25;
+  --cursor-label-bg: #0b1c24;
+}
+
+:root[data-theme="light"] .signal-cursor:not([data-dark-surface]) {
+  --cursor-ink: #006c5b;
+  --cursor-shadow: #f2fffb;
+  --cursor-label-bg: #f1fffa;
+}
+
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :root[data-signal-cursor],
+  :root[data-signal-cursor] * {
+    cursor: none !important;
+  }
+
+  :root[data-signal-cursor] .signal-cursor { display: block; }
+}
+
+.signal-cursor-center,
+.signal-cursor-follower {
+  position: absolute;
+  inset: 0 auto auto 0;
+  color: var(--cursor-ink);
+}
+
+.signal-cursor-center::after {
+  content: "";
+  position: absolute;
+  inset: -2.5px auto auto -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px var(--cursor-shadow), 0 0 9px color-mix(in srgb, currentColor 58%, transparent);
+}
+
+.signal-cursor-reticle {
+  position: absolute;
+  inset: -13px auto auto -13px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid color-mix(in srgb, currentColor 74%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cursor-shadow) 72%, transparent);
+  transition: transform 220ms cubic-bezier(.2,.8,.25,1), border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.signal-cursor-reticle::before,
+.signal-cursor-reticle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cursor-shadow) 55%, transparent);
+}
+
+.signal-cursor-reticle::before { left: -3px; }
+.signal-cursor-reticle::after { right: -3px; }
+
+.signal-cursor[data-mode]:not([data-mode="rest"]) .signal-cursor-reticle {
+  transform: scale(1.5);
+  background-color: color-mix(in srgb, currentColor 13%, transparent);
+  border-color: currentColor;
+  box-shadow: 0 0 0 1px var(--cursor-shadow), 0 0 13px color-mix(in srgb, currentColor 34%, transparent);
+}
+
+.signal-cursor[data-mode][data-pressed] .signal-cursor-reticle {
+  transform: scale(.82);
+}
+
+.signal-cursor-label {
+  position: absolute;
+  top: 23px;
+  left: 23px;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+  border-radius: 4px;
+  background: var(--cursor-label-bg);
+  box-shadow: 0 4px 14px rgba(4, 12, 16, 0.22);
+  font: 600 9px/1.4 var(--mono, monospace);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.signal-cursor-label:empty { display: none; }
+.signal-cursor[data-edge="right"] .signal-cursor-label { left: auto; right: 23px; }
+.signal-cursor[data-bottom-edge] .signal-cursor-label { top: auto; bottom: 23px; }

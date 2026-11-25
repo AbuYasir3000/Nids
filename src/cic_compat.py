@@ -1,4 +1,4 @@
-"""Make Python CICFlowMeter's packet-size features match CIC-IDS2017.
+"""Align CICFlowMeter 0.5.0 packet measurements with the flow schema.
 
 The models were trained on CIC-IDS2017 (Java CICFlowMeter), which measures
 *payload* bytes (TCP/UDP data) and takes "header length" from the TCP/UDP
@@ -7,21 +7,27 @@ Ethernet frame) and the IP header length. For a bare SYN probe that gives
 58 bytes instead of 0, which pushes every packet-length feature far outside
 the training distribution and hides port scans from the models.
 
-``apply()`` patches CICFlowMeter in-process (idempotent). It does not touch
-the installed package on disk.
+The session can also add its first packet twice and emit timestamps in the
+host's timezone. ``apply()`` corrects these behaviors in-process.
 """
 
-_APPLIED = False
+from datetime import datetime, timezone
+from threading import Lock
+
+
+CIC_ADAPTER_VERSION = 2
+_PATCH_LOCK = Lock()
 
 
 class _PayloadLenPacket:
     """Delegates to a scapy packet but reports ``len()`` as payload bytes."""
 
-    __slots__ = ("_p", "_n")
+    __slots__ = ("_p", "_n", "_initial")
 
-    def __init__(self, packet):
+    def __init__(self, packet, *, initial=False):
         object.__setattr__(self, "_p", packet)
         object.__setattr__(self, "_n", _payload_len(packet))
+        object.__setattr__(self, "_initial", initial)
 
     def __len__(self):
         return self._n
@@ -37,10 +43,15 @@ class _PayloadLenPacket:
 
 
 def _payload_len(packet):
-    for layer in ("TCP", "UDP"):
-        if layer in packet:
-            return len(bytes(packet[layer].payload))
-    return len(bytes(packet["IP"].payload)) if "IP" in packet else 0
+    for layer in ("TCP", "UDP", "IP"):
+        if layer not in packet:
+            continue
+        payload = packet[layer].payload
+        if payload.name == "Padding":
+            return 0
+        # The original decoded payload excludes padding appended by outer layers.
+        return len(payload.original) if payload.original else len(payload)
+    return 0
 
 
 def _transport_header_len(packet):
@@ -52,34 +63,50 @@ def _transport_header_len(packet):
 
 
 def apply():
-    global _APPLIED
-    if _APPLIED:
-        return
     from cicflowmeter.flow import Flow
     from cicflowmeter.features.packet_length import PacketLength
     from cicflowmeter.features.flow_bytes import FlowBytes
-    original_init = Flow.__init__
-    original_add = Flow.add_packet
+    from cicflowmeter.features.packet_time import PacketTime
 
-    def init(self, packet, direction, *args, **kwargs):
-        original_init(self, _PayloadLenPacket(packet), direction, *args, **kwargs)
+    with _PATCH_LOCK:
+        if getattr(Flow, "_netra_compat_applied", False):
+            return
+        original_init = Flow.__init__
+        original_add = Flow.add_packet
 
-    def add_packet(self, packet, direction):
-        original_add(self, _PayloadLenPacket(packet), direction)
+        def init(self, packet, direction, *args, **kwargs):
+            original_init(self, _PayloadLenPacket(packet, initial=True), direction, *args, **kwargs)
 
-    def header_length(self, packet_direction=None):
-        items = [
-            _transport_header_len(p)
-            for p, d in self.flow.packets
-            if packet_direction is None or d == packet_direction
-        ]
-        return items
+        def add_packet(self, packet, direction):
+            if len(self.packets) == 1:
+                first_packet, first_direction = self.packets[0]
+                if (
+                    isinstance(first_packet, _PayloadLenPacket)
+                    and first_packet._initial and first_packet._p is packet
+                    and first_direction == direction
+                ):
+                    # FlowSession adds the same object already seeded by Flow.
+                    # Run add_packet once so its bulk and subflow updates still apply.
+                    self.packets.pop()
+            original_add(self, _PayloadLenPacket(packet), direction)
 
-    def flow_header_size(self, packet):
-        return _transport_header_len(packet)
+        def header_length(self, packet_direction=None):
+            return [
+                _transport_header_len(p)
+                for p, d in self.flow.packets
+                if packet_direction is None or d == packet_direction
+            ]
 
-    Flow.__init__ = init
-    Flow.add_packet = add_packet
-    PacketLength.get_header_length = header_length
-    FlowBytes._header_size = flow_header_size
-    _APPLIED = True
+        def flow_header_size(self, packet):
+            return _transport_header_len(packet)
+
+        def timestamp(self):
+            captured_at = float(self.flow.packets[0][0].time)
+            return datetime.fromtimestamp(captured_at, tz=timezone.utc).isoformat()
+
+        Flow.__init__ = init
+        Flow.add_packet = add_packet
+        PacketLength.get_header_length = header_length
+        FlowBytes._header_size = flow_header_size
+        PacketTime.get_timestamp = timestamp
+        Flow._netra_compat_applied = True

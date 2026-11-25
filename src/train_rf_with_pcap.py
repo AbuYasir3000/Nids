@@ -22,10 +22,12 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, recall_score
 from sklearn.model_selection import train_test_split
 
-try:
-    from pcap_converter import normalize_flow_columns
-except ImportError:
+if __package__:
+    from .flow_contract import normalize_flow_labels, read_flow_csv
     from .pcap_converter import normalize_flow_columns
+else:
+    from flow_contract import normalize_flow_labels, read_flow_csv
+    from pcap_converter import normalize_flow_columns
 
 ROOT = Path(__file__).resolve().parents[1]
 LABEL_FIX = {
@@ -38,6 +40,21 @@ LABEL_FIX = {
 def numeric(df, cols, medians=None):
     x = df[cols].apply(pd.to_numeric, errors="coerce").replace([np.inf, -np.inf], np.nan)
     return x.fillna(medians if medians is not None else x.median()).astype("float32")
+
+
+def load_labelled_sample(path, feature_columns=()):
+    df = normalize_flow_columns(
+        read_flow_csv(path, low_memory=False), feature_columns, convert_time_units=False
+    )
+    if "Label" not in df.columns:
+        raise ValueError(f"No Label column found in {Path(path).name}.")
+    df["Label"] = normalize_flow_labels(df["Label"])
+    labelled = df.dropna(subset=["Label"])
+    if labelled.empty:
+        raise ValueError(f"No usable labels found in {Path(path).name}.")
+    if len(labelled) != len(df):
+        print(f"Skipped {len(df) - len(labelled):,} rows without usable labels in {Path(path).name}.")
+    return labelled
 
 
 def load_capture(flows_csv, scanner_ip, cols):
@@ -69,9 +86,7 @@ def main():
     old = joblib.load(ROOT / "models" / "random_forest.joblib")
     cols = list(old["feature_columns"])
 
-    cic = pd.read_csv(a.sample, low_memory=False)
-    cic.columns = cic.columns.str.strip()
-    cic["Label"] = cic["Label"].astype(str).str.strip().replace(LABEL_FIX)
+    cic = load_labelled_sample(a.sample, cols)
 
     cap, cap_train, cap_test, held = load_capture(a.flows, a.scanner_ip, cols)
 
@@ -101,12 +116,13 @@ def main():
             ("v2", model, X),
             ("current (old)", old["model"], numeric(test, cols, pd.Series(old["medians"]))),
         ):
-            pred = m.predict(Xm)
-            y = test["Label"].astype(str)
+            pred = normalize_flow_labels(m.predict(Xm)).fillna("").to_numpy()
+            pred_attack = (pred != "") & (pred != "BENIGN")
+            y = test["Label"].to_numpy()
             attack = y != "BENIGN"
-            lines.append(f"[{name}] {mname}: accuracy {np.mean(pred == y.values):.4f}; "
-                         f"attack recall (any non-benign) {np.mean(pred[attack.values] != 'BENIGN'):.4f}; "
-                         f"benign false-positive {np.mean(pred[~attack.values] != 'BENIGN'):.4f}")
+            lines.append(f"[{name}] {mname}: accuracy {np.mean(pred == y):.4f}; "
+                         f"attack recall (any non-benign) {np.mean(pred_attack[attack]):.4f}; "
+                         f"benign false-positive {np.mean(pred_attack[~attack]):.4f}")
         lines.append("")
     pred = model.predict(numeric(cap_test, cols, medians))
     lines.append("v2 on held-out capture hosts:\n" + classification_report(

@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${NETRA_PORT:-8000}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: bind
+        source: ${NETRA_MODELS_DIR:-./models}
+        target: /app/models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: netra-data
+        target: /var/lib/netra
+
+volumes:
+  netra-data:

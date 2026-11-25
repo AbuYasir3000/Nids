@@ -7,7 +7,15 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import recall_score
-from traffic_features import source_flows_per_minute
+
+if __package__:
+    from .flow_contract import normalize_flow_labels, read_flow_csv
+    from .pcap_converter import normalize_flow_columns
+    from .traffic_features import source_flows_per_minute
+else:
+    from flow_contract import normalize_flow_labels, read_flow_csv
+    from pcap_converter import normalize_flow_columns
+    from traffic_features import source_flows_per_minute
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "raw"
@@ -29,20 +37,15 @@ def load_capture(filename, include_source_burst_counts=False):
     if not path.is_file():
         raise FileNotFoundError(f"Required CIC-IDS2017 capture not found: {path}")
 
-    df = pd.read_csv(path, encoding="cp1252", low_memory=False)
-    df.columns = df.columns.astype(str).str.strip()
-    label_column = next(
-        (column for column in df.columns if column.strip().lower() == "label"),
-        None,
-    )
-    if label_column is None:
+    df = normalize_flow_columns(read_flow_csv(path, low_memory=False), convert_time_units=False)
+    if "Label" not in df.columns:
         raise ValueError(f"No Label column found in {filename}")
 
     source_burst_counts = (
         source_flows_per_minute(df) if include_source_burst_counts else None
     )
-    labels = df[label_column].astype("string").str.strip().str.upper()
-    valid = labels.notna() & labels.ne("") & labels.ne("NAN")
+    labels = normalize_flow_labels(df["Label"])
+    valid = labels.notna()
     y = labels.loc[valid].ne("BENIGN").astype("int8").reset_index(drop=True)
     feature_columns = [
         column for column in df.columns

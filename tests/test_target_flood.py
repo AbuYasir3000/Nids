@@ -15,6 +15,7 @@ def _flows(n, dst="10.0.0.1", answered=0.0, sources=20, t0="2025-01-01 10:00:05"
         "Source IP": [f"9.9.9.{i % sources}" for i in range(n)],
         "Destination IP": dst,
         "Timestamp": pd.Timestamp(t0),
+        "Total Fwd Packets": 1,
         "Total Backward Packets": [1] * answered_n + [0] * (n - answered_n),
     })
 
@@ -70,3 +71,19 @@ def test_tiny_unanswered_flows_are_still_flagged():
 def test_size_check_can_be_disabled():
     flags, _ = target_flood_analysis(_with_fwd(_flows(2000), 9), max_forward_packets=None)
     assert flags.all()
+
+
+def test_missing_forward_counts_do_not_form_a_candidate_window():
+    frame = _flows(1200).drop(columns="Total Fwd Packets")
+    flags, events = target_flood_analysis(frame)
+    assert not flags.any() and events.empty
+    flags, _ = target_flood_analysis(frame, max_forward_packets=None)
+    assert flags.all()
+
+
+def test_unknown_packet_counts_cannot_raise_the_unanswered_share():
+    frame = _flows(1200)
+    counts = pd.Series([1] * 1060 + [None, 1.5, -1, "bad", True, np.inf, np.nan] * 20)
+    frame["Total Fwd Packets"] = counts
+    flags, events = target_flood_analysis(frame)
+    assert not flags.any() and events.empty

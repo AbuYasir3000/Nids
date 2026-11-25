@@ -3,6 +3,13 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+if __package__:
+    from .flow_contract import normalize_flow_labels, parse_flow_timestamps, read_flow_csv
+    from .pcap_converter import normalize_flow_columns
+else:
+    from flow_contract import normalize_flow_labels, parse_flow_timestamps, read_flow_csv
+    from pcap_converter import normalize_flow_columns
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data" / "raw"
 OUTPUT_DIR = PROJECT_ROOT / "data" / "processed"
@@ -27,14 +34,7 @@ def main():
         print(f"Reading: {file.name}")
 
         try:
-            df = pd.read_csv(
-                file,
-                encoding="cp1252",
-                low_memory=False
-            )
-
-            # Standardize column names.
-            df.columns = df.columns.str.strip()
+            df = normalize_flow_columns(read_flow_csv(file, low_memory=False), convert_time_units=False)
 
             if "Label" not in df.columns:
                 print("  WARNING: Label column missing. Skipping file.")
@@ -43,10 +43,13 @@ def main():
             rows_before = len(df)
             total_rows += rows_before
 
-            # Normalize label text and remove missing labels.
-            df["Label"] = df["Label"].astype("string").str.strip()
-            df = df.dropna(subset=["Label"])
-            df = df[df["Label"] != ""]
+            df["Label"] = normalize_flow_labels(df["Label"])
+            df = df.dropna(subset=["Label"]).copy()
+            print(f"  Rows without a usable label: {rows_before - len(df):,}")
+
+            if "Timestamp" in df.columns:
+                df["Timestamp"] = parse_flow_timestamps(df["Timestamp"])
+                print(f"  Labelled rows without a usable timestamp: {df['Timestamp'].isna().sum():,}")
 
             # Remove duplicate rows within this file.
             df = df.drop_duplicates()

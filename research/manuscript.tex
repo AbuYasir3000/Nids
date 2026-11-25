@@ -1,0 +1,65 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\title{Reproducible External Evaluation of Flow-Based Intrusion Detection with NetraIDS}
+\author{Author names and affiliations pending}
+\date{Working manuscript, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We evaluate the frozen NetraIDS 2.2.0 RC1 release on an external network flow corpus and document the evidence needed to reproduce its decisions. The evaluation covers 457,044 labeled flows from the ASEADOS-SDN-IoT testbed. At their saved thresholds, the deployed Random Forest and binary gradient-boosted classifier detect zero of 196,247 labeled attacks. The deployed Isolation Forest detects 17.450\% of attacks and flags 14.346\% of benign flows. An always-benign baseline attains 57.062\% accuracy. We report the deployed signals and a separately fitted three-model comparison bundle using the same flow population. The release records source, dataset, model, and policy fingerprints. An additional native deployment check verifies that a fixed capture slice reaches managed analysis and yields repeatable replay evidence. We outline a follow-up study to separate the effects of training size and source diversity under a fixed false-alert budget.
+\end{abstract}
+
+\section{Introduction}
+Network intrusion detection systems often learn from labeled flow tables collected in controlled environments. Model results can depend on the capture population, feature extraction, and labeling decisions. Prior work documents errors in widely used CIC benchmarks and reports weak transfer across datasets \cite{liu2022error,cantone2024cross}. These observations motivate evaluation of the specific artifacts and thresholds used by an analyst application.
+
+The observed research question is how six frozen NetraIDS signals compare with a simple always-benign baseline on one external flow corpus. This study contributes an explicit evaluation of the deployed model artifacts, a separate comparison-bundle result on the same population, and a record linking those results to reproducible deployment evidence. The broader question for the planned study is whether increased source diversity improves recall under a fixed false-alert budget when training volume is controlled.
+
+\section{Related work}
+The CIC-IDS2017 methodology describes how labeled flow data can support intrusion detection research \cite{sharafaldin2018toward}. Subsequent work on CIC-IDS2017 and CSE-CIC-IDS2018 found that differences in the construction and labeling of benchmark flows can materially affect results \cite{liu2022error}. Cross-dataset experiments also show why results from a single dataset offer limited evidence about transfer \cite{cantone2024cross}. Our present evaluation focuses on frozen application artifacts at their saved operating points and uses a separate SDN-IoT collection for the external test \cite{yasarathna2026aseados}.
+
+\section{Observed study}
+\subsection{Dataset and population}
+We verify the publisher CSV for ASEADOS-SDN-IoT against the byte size and SHA-256 in \path{benchmarks/independent-release-v1.json}. The published collection contains 260,797 benign and 196,247 attack flows. The evaluation maps the publisher's benign class to the negative class and the four attack categories to the positive class. We score all 457,044 flows in the pinned file. We use the publisher's extracted flow features, normalize the headers through NetraIDS, and apply each release artifact's fitted preprocessing. The merged file lacks a capture identifier that would separate overlapping behavioral windows. The measured population therefore supports flow-level learned decisions.
+
+\subsection{Models and decisions}
+RC1 uses Random Forest v3, an Isolation Forest, and a binary gradient-boosted classifier as separate deployed signals. A Random Forest prediction of a non-benign class is a positive decision. The binary score must exceed the frozen threshold of approximately 0.991619. Isolation Forest uses a negative centered decision score to flag an anomaly. We count that flag as a positive decision for the common evaluation task. The separately fitted comparison bundle includes a Random Forest, thresholded ordinary least squares, and a multilayer perceptron. Its decisions use the artifact's documented score threshold of 0.5. The always-benign baseline assigns a negative decision to every flow.
+
+\subsection{Evaluation and reproducibility}
+Accuracy divides correct decisions by the total scored flows. Attack recall divides flagged attacks by labeled attacks, and the benign false-alert rate divides flagged benign flows by labeled benign flows. We retain confusion counts and nominal 95\% Wilson intervals in \path{release/independent-evaluation.json}. Because flows from the same environment can be correlated, these intervals summarize variation at the flow level under a binomial model. The external dataset manifest, release manifest, and evaluation JSON identify exact inputs and outputs. The evaluation is reproducible on the recorded Apple silicon machine with CPython 3.13.3 and the pinned requirements.
+
+\section{Observed results}
+\begin{table}[htbp]
+\centering
+\small
+\caption{Binary decisions on all 457,044 labeled ASEADOS-SDN-IoT flows. Accuracy, attack recall, and benign false-alert rate are percentages.}
+\label{tab:rc1}
+\input{rc1_results.tex}
+\end{table}
+
+Table~\ref{tab:rc1} shows that the deployed Random Forest and binary classifier missed all labeled attacks. The Isolation Forest flagged 34,246 attacks and 37,415 benign flows. The always-benign baseline places both deployed classifier accuracies near the benign-class share. The comparison bundle supplies additional operating points on this corpus. Its results retain a distinct artifact identity from the deployed models.
+
+\subsection{Native deployment check}
+A fresh native deployment of the extracted source processed a deterministic 4,096-row slice of the pinned CSV through the managed upload API. The analysis returned matching model and policy fingerprints and yielded four replay windows. Repeating the first window returned the same evidence. This check verifies the native ingestion and replay workflow on that slice. Full-corpus detection metrics come from the separate offline evaluation. The deployment receipt and runtime documentation record the exact tested environment.
+
+\section{Limitations}
+The observed study covers one external testbed, and the results depend on its labels, feature semantics, traffic mix, and the frozen thresholds. Several historical training artifacts lack complete source-file fingerprints and split receipts. The available records establish the evaluated model bytes and the known training context. Controlled experiments are needed to separate threshold effects, dataset shift, and extractor differences. The deployed and comparison Random Forests have different training histories. The data's merged capture layout limits inference about variability between captures and leaves independent behavioral-rule metrics open.
+
+\section{Planned confirmatory study}
+\label{sec:prospective}
+We will test whether training-source diversity improves attack recall on previously unopened external captures under a fixed benign false-alert budget. Prior to scoring the external test, we will record the minimum practically meaningful recall increase, the allowed false-alert rate, the candidate selection rule, and the evaluation population. We will freeze thresholds and preprocessing after grouped training and calibration. Capture families, including derivative views of the same recording, will stay within one partition. ASEADOS-SDN-IoT will serve as an established regression benchmark during development. A separate external corpus and capture groups will provide the confirmatory test.
+
+The development runtime uses flow contract version 2. PCAP-derived payload lengths exclude Ethernet padding, and exact placeholder labels are excluded from supervised evaluation. We will record the extraction contract and eligible flow count for each corpus. The historical RC1 results use their original runtime and artifacts.
+
+We plan matched-size comparisons of single-source and multi-source training and corresponding within-mixture comparisons at larger row budgets. Every candidate will use the same eligible labeled test rows and the documented feature contract. The lineup will include Random Forest, Isolation Forest, linear regression, logistic regression, a deep neural baseline, and boosted trees. We will report per-capture and per-testbed decision counts, recall, benign false-alert rates, and resource measurements. Paired capture-level uncertainty estimates will be used where there are enough independent groups. Success requires meeting the predeclared criteria on sealed test data. Model selection and deployment conclusions will follow those results.
+
+\section{Artifact availability}
+The source snapshot, release manifest, independent evaluation JSON, and native deployment receipt are recorded under \path{release/}. The dataset is obtained from its publisher with the recorded attribution \cite{yasarathna2026aseados}. Matching trusted model artifacts are required to reproduce the original inference runs. The manuscript table is generated from the frozen aggregate report, with its confusion-count and population checks documented alongside the generator.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

@@ -1,16 +1,29 @@
-import os
+import asyncio
+import hashlib
+import hmac
 import logging
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
-from pathlib import Path
-from uuid import uuid4
-from typing import Optional, List, Dict, Any
+from contextlib import asynccontextmanager
+from importlib.util import find_spec
+from pathlib import Path, PureWindowsPath
+from time import monotonic
+from uuid import UUID
+from typing import Annotated, Any, Dict, Literal, Optional
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, File, HTTPException, UploadFile, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Path as RoutePath
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.requests import ClientDisconnect
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
@@ -21,91 +34,289 @@ from sklearn.metrics import (
     recall_score,
 )
 
-from src.hybrid_detector import HybridNIDS
+from src.evidence_store import FLOW_SIGNALS, query_events, query_flows, store_evidence
+from src.analysis_jobs import AnalysisJobManager, JobError
+from src.capture_model_comparison import CaptureComparisonInputError, load_capture_comparison
+from src.detection_policy import describe_detection_policy
+from src.detection_policy_metrics import evaluate_detection_policy
+from src.evaluation_metrics import build_evaluation_summary
+from src.flow_feed import FlowFeedError, copy_flow_snapshot, get_flow_snapshot, list_flow_snapshots
+from src.flow_contract import normalize_flow_labels, read_flow_csv
+from src.hybrid_detector import MODEL_DIR, FlowFeatureInputError, HybridNIDS
+from src.incident_store import FeedbackConflict, IncidentNotFound, query_incidents, read_incident, record_feedback
+from src.model_lifecycle import LifecycleError, ModelLifecycle, pinned_active_model_path
+from src.model_monitoring import compare_shadow_model, load_drift_reference, measure_capture_drift
+from src.model_provenance import describe_detector
+from src.observability import REQUEST_ID_HEADER, RequestObservability
 from src.pcap_converter import convert_pcap_to_csv, normalize_flow_columns
+from src.replay_store import ReplayUnavailable, ReplayWindowNotFound, read_replay, read_replay_window
+from src.siem_export import SiemExportError, build_siem_export, publish_siem_export
 from src.traffic_features import (
     PORT_DIVERSITY_THRESHOLD,
+    behavioral_flow_metadata,
     source_minute_event_table,
+    source_minute_indicators,
     target_flood_analysis,
 )
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 TEST_PCAPS_DIR = PROJECT_ROOT / "test_pcaps"
-DATA_DIR = PROJECT_ROOT / "data"
+SAMPLE_FILES = {
+    "connect_scan": "connect_scan.pcap",
+    "syn_flood": "syn_flood.pcap",
+    "udp_flood": "udp_flood.pcap",
+    "mixed_scan_and_benign": "mixed_scan_and_benign.pcap",
+    "benign_only": "benign_only.pcap",
+}
 
-MAX_FILE_SIZE = 20 * 1024 * 1024 * 1024
-MAX_CONVERTED_FILE_SIZE = 40 * 1024 * 1024 * 1024
+MAX_JOB_UPLOAD_BYTES = 64 * 1024 * 1024
+MAX_JOB_CONVERTED_BYTES = 128 * 1024 * 1024
+MAX_JOB_UPLOAD_SECONDS = 120
+MAX_JOB_CONVERSION_SECONDS = 180
+MAX_JOB_ROWS = 100_000
+MAX_JOB_LABELS = 128
 PREVIEW_ROWS = 500
 PCAP_SUFFIXES = {".pcap", ".pcapng", ".pcap10"}
+IncidentId = Annotated[str, RoutePath(pattern=r"^incident-[0-9]{6,}$", max_length=40)]
+ReplayWindowIndex = Annotated[int, RoutePath(ge=0, le=2_147_483_647)]
+FlowSnapshotId = Annotated[str, RoutePath(pattern=r"^[0-9a-f]{64}$")]
 
-RESULTS_DIR = Path(tempfile.gettempdir()) / "sentinelai_nids_results"
+
+def _configured_directory(name):
+    value = os.getenv(name)
+    return Path(value).expanduser() if value else None
+
+
+FLOW_FEED_DIR = _configured_directory("NETRA_FLOW_FEED_DIR")
+SIEM_OUTBOX_DIR = _configured_directory("NETRA_SIEM_OUTBOX_DIR")
+FRONTEND_DIR = _configured_directory("NETRA_FRONTEND_DIR")
+INTEGRATION_TOKEN = os.getenv("NETRA_INTEGRATION_TOKEN")
+MODEL_LIFECYCLE_PATH = Path(os.getenv("NETRA_MODEL_LIFECYCLE_STATE") or MODEL_DIR / "lifecycle-v1.json").expanduser()
+
+RESULTS_DIR = _configured_directory("NETRA_RESULTS_DIR") or Path(tempfile.gettempdir()) / "sentinelai_nids_results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    try:
+        yield
+    finally:
+        await run_in_threadpool(job_manager.close)
+
 
 app = FastAPI(
     title="NetraIDS API",
     description="Hybrid AI Network Intrusion Detection System — Random Forest, Isolation Forest & Behavioural Heuristics",
-    version="2.1.0",
+    version="2.2.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["*"] if FRONTEND_DIR is None else [],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[REQUEST_ID_HEADER],
 )
+request_observability = RequestObservability()
+app.middleware("http")(request_observability.observe)
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, _exc: Exception):
+    return JSONResponse(
+        {"detail": "An internal server error occurred."},
+        status_code=500,
+        headers={"Cache-Control": "no-store", REQUEST_ID_HEADER: request.state.request_id},
+    )
+
 
 detector = None
 detector_error = None
 
 try:
-    detector = HybridNIDS()
+    initial_detector = HybridNIDS(rf_path=pinned_active_model_path(MODEL_LIFECYCLE_PATH, MODEL_DIR))
+    detector = ModelLifecycle(
+        MODEL_LIFECYCLE_PATH, model_dir=MODEL_DIR, default_detector=initial_detector,
+        loader=initial_detector.with_random_forest,
+    )
     print("NetraIDS models loaded successfully.")
 except Exception as exc:
     detector_error = f"{type(exc).__name__}: {exc}"
     print(f"Model loading failed: {detector_error}")
 
+capture_comparison = None
+try:
+    capture_comparison = load_capture_comparison()
+except FileNotFoundError:
+    logger.info("Capture comparison models are unavailable until the local bundle is built.")
+except Exception:
+    logger.exception("Could not load the local capture comparison models.")
+
+drift_reference = None
+try:
+    drift_reference = load_drift_reference()
+except (OSError, ValueError):
+    logger.exception("Could not load the capture drift reference.")
+
+
+def _detector_snapshot():
+    current = detector
+    if isinstance(current, ModelLifecycle):
+        snapshot = current.snapshot()
+        return snapshot.active_detector, snapshot.shadow_detector, snapshot.revision
+    return current, None, None
+
 
 @app.get("/")
 def home():
+    if FRONTEND_DIR is not None:
+        index = FRONTEND_DIR / "index.html"
+        if not index.is_file():
+            raise HTTPException(503, "The deployed frontend is unavailable.")
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+    active, _, _ = _detector_snapshot()
     return {
         "name": "NetraIDS API",
         "system": "Hybrid Network Intrusion Detection System",
         "status": "online",
-        "version": "2.1.0",
-        "detector_ready": detector is not None,
-        "generalized_model_ready": bool(getattr(detector, "generalized_model_ready", False)),
-        "max_file_size_mb": MAX_FILE_SIZE // (1024 * 1024),
-        "max_rows_per_analysis": None,
+        "version": "2.2.0",
+        "detector_ready": active is not None,
+        "generalized_model_ready": bool(getattr(active, "generalized_model_ready", False)),
+        "capture_comparison_ready": capture_comparison is not None,
+        "max_file_size_mb": MAX_JOB_UPLOAD_BYTES // (1024 * 1024),
+        "max_rows_per_analysis": MAX_JOB_ROWS,
         "preview_rows": PREVIEW_ROWS,
+        "managed_job_max_upload_bytes": MAX_JOB_UPLOAD_BYTES,
+        "managed_job_max_flows": MAX_JOB_ROWS,
         "detector_error": detector_error,
     }
 
 
 @app.get("/health")
 def health():
+    active, _, _ = _detector_snapshot()
     return {
         "api_status": "online",
-        "detector_ready": detector is not None,
-        "generalized_model_ready": bool(getattr(detector, "generalized_model_ready", False)),
+        "detector_ready": active is not None,
+        "generalized_model_ready": bool(getattr(active, "generalized_model_ready", False)),
+        "capture_comparison_ready": capture_comparison is not None,
+        "managed_job_max_upload_bytes": MAX_JOB_UPLOAD_BYTES,
         "detector_error": detector_error,
     }
 
 
-def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str) -> Dict[str, Any]:
-    if detector is None:
+@app.get("/livez", include_in_schema=False)
+def liveness():
+    return JSONResponse({"status": "alive"}, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/readyz", include_in_schema=False)
+def readiness():
+    active, _, _ = _detector_snapshot()
+    checks = {
+        "detector": active is not None,
+        "analysis_worker": job_manager.observability_snapshot()["available"],
+        "results_storage": RESULTS_DIR.is_dir() and os.access(RESULTS_DIR, os.R_OK | os.W_OK | os.X_OK),
+        "frontend": FRONTEND_DIR is None or (FRONTEND_DIR / "index.html").is_file(),
+    }
+    ready = all(checks.values())
+    return JSONResponse(
+        {"status": "ready" if ready else "unavailable", "checks": checks},
+        status_code=200 if ready else 503,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    active, _, _ = _detector_snapshot()
+    return Response(
+        request_observability.prometheus(job_manager.observability_snapshot(), detector_ready=active is not None),
+        media_type="text/plain; version=0.0.4",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def _capture_sha256(path: Path, checkpoint) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        while chunk := source.read(1024 * 1024):
+            if checkpoint is not None:
+                checkpoint("reading")
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _compare_uploaded_models(features, actual_labels, checkpoint):
+    reason = "The three comparison models could not load on the server."
+    if capture_comparison is not None:
+        try:
+            labels = actual_labels.set_axis(features.index) if actual_labels is not None else None
+            return capture_comparison.compare(features, labels, checkpoint=checkpoint)
+        except CaptureComparisonInputError as exc:
+            reason = str(exc)
+    return {
+        "schema_version": 1,
+        "status": "unavailable",
+        "reason": reason,
+        "total_flows": len(features),
+        "labeled_flows": 0 if actual_labels is None else int(actual_labels.notna().sum()),
+    }
+
+
+def _capture_model_monitoring(features, actual_labels, active_labels, active, shadow, revision, checkpoint):
+    report = {
+        "lifecycle_revision": revision,
+        "active": getattr(active, "model_fingerprints", {}).get("random_forest"),
+        "shadow": getattr(shadow, "model_fingerprints", {}).get("random_forest"),
+        "drift": measure_capture_drift(features, drift_reference) if drift_reference is not None else None,
+        "comparison": None,
+    }
+    if shadow is not None:
+        if checkpoint is not None:
+            checkpoint("shadow_scoring")
+        try:
+            candidate_labels = shadow.predict_random_forest(features).reset_index(drop=True)
+            report["comparison"] = compare_shadow_model(active_labels, candidate_labels, actual_labels)
+        except Exception:
+            logger.exception("Shadow Random Forest could not score this capture.")
+            report["shadow_error"] = "The shadow candidate could not score this capture."
+    return report
+
+
+def _run_detection_pipeline(
+    data_path: Path,
+    original_filename: str,
+    suffix: str,
+    *,
+    raw_capture_path: Path,
+    analysis_id: str,
+    output_dir: Path,
+    checkpoint=None,
+) -> Dict[str, Any]:
+    active, shadow, lifecycle_revision = _detector_snapshot()
+    if active is None:
         raise HTTPException(
             status_code=503,
             detail=f"Detection models unavailable: {detector_error}",
         )
 
+    if checkpoint is not None:
+        checkpoint("reading")
     try:
-        df = pd.read_csv(
+        capture_sha256 = _capture_sha256(raw_capture_path, checkpoint)
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail="Could not read the original capture.") from exc
+    try:
+        df = read_flow_csv(
             data_path,
-            encoding_errors="replace",
             low_memory=False,
+            nrows=MAX_JOB_ROWS + 1,
         )
     except Exception as exc:
         source_type = "converted flow CSV" if suffix != ".csv" else "CSV"
@@ -119,14 +330,22 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
             status_code=400,
             detail="The file contains no flow records.",
         )
+    if len(df) > MAX_JOB_ROWS:
+        raise HTTPException(
+            status_code=413,
+            detail=f"This job supports up to {MAX_JOB_ROWS:,} flows. Choose a smaller capture.",
+        )
 
-    df = normalize_flow_columns(
-        df,
-        detector.feature_columns,
-        convert_time_units=suffix in PCAP_SUFFIXES,
-    )
+    try:
+        df = normalize_flow_columns(
+            df,
+            active.feature_columns,
+            convert_time_units=suffix in PCAP_SUFFIXES,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     missing_features = [
-        feature for feature in detector.feature_columns if feature not in df.columns
+        feature for feature in active.feature_columns if feature not in df.columns
     ]
     if missing_features:
         raise HTTPException(
@@ -139,25 +358,23 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
         )
 
     # Preserve labels separately; never pass them as prediction targets or features
-    label_column = next(
-        (
-            col for col in df.columns
-            if str(col).strip().lower() == "label"
-        ),
-        None,
-    )
-
     actual_labels = None
-    if label_column is not None:
-        actual_labels = (
-            df[label_column]
-            .astype("string")
-            .str.strip()
-            .reset_index(drop=True)
-        )
+    if "Label" in df.columns:
+        actual_labels = normalize_flow_labels(df["Label"]).reset_index(drop=True)
+        if actual_labels.nunique(dropna=True) > MAX_JOB_LABELS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"This job supports at most {MAX_JOB_LABELS} distinct ground-truth labels.",
+            )
 
-    model_features = df.drop(columns=[label_column], errors="ignore")
-    predictions = detector.predict(model_features)
+    model_features = df.drop(columns="Label", errors="ignore")
+    if checkpoint is not None:
+        checkpoint("predicting")
+    try:
+        predictions = active.predict(model_features)
+    except FlowFeatureInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    comparison = _compare_uploaded_models(model_features, actual_labels, checkpoint)
 
     if not isinstance(predictions, pd.DataFrame):
         predictions = pd.DataFrame(predictions)
@@ -174,29 +391,32 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
             "Detector output does not contain 'predicted_class'."
         )
 
-    predicted_labels = (
-        results_df["predicted_class"]
-        .astype("string")
-        .str.strip()
+    predicted_labels = normalize_flow_labels(results_df["predicted_class"])
+    results_df["predicted_class"] = predicted_labels
+    model_monitoring = _capture_model_monitoring(
+        model_features, actual_labels, predicted_labels, active, shadow, lifecycle_revision, checkpoint,
+    )
+    if checkpoint is not None:
+        checkpoint("building_evidence")
+    binary_ready = getattr(active, "generalized_model_ready", False)
+    evaluation_summary = build_evaluation_summary(
+        actual_labels,
+        results_df,
+        binary_threshold=getattr(active, "generalized_threshold", None) if binary_ready else None,
     )
 
     # Optional evaluation against ground truth labels
     evaluation = None
     if actual_labels is not None:
-        valid = (
-            actual_labels.notna()
-            & actual_labels.ne("")
-            & predicted_labels.notna()
-        )
+        valid = actual_labels.notna() & predicted_labels.notna()
 
         y_true = actual_labels[valid].astype(str)
         y_pred = predicted_labels[valid].astype(str)
 
         if len(y_true) > 0:
             classes = sorted(set(y_true) | set(y_pred))
-            rf_classes = set(
-                map(str, getattr(getattr(detector, "rf_model", None), "classes_", []))
-            )
+            saved_classes = getattr(getattr(active, "rf_model", None), "classes_", [])
+            rf_classes = set(normalize_flow_labels(saved_classes).dropna())
             actual_support = y_true.value_counts().to_dict()
             unsupported_actual = {
                 str(name): int(count)
@@ -258,20 +478,16 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
     generalization_evaluation = None
     if (
         actual_labels is not None
-        and getattr(detector, "generalized_model_ready", False)
+        and binary_ready
         and "is_generalized_attack" in results_df.columns
     ):
         valid_generalization = (
             actual_labels.notna()
-            & actual_labels.ne("")
             & results_df["is_generalized_attack"].notna()
         )
         if valid_generalization.any():
             y_true_attack = (
                 actual_labels[valid_generalization]
-                .astype(str)
-                .str.strip()
-                .str.upper()
                 .ne("BENIGN")
                 .astype(int)
             )
@@ -310,15 +526,6 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
         str(name): int(count)
         for name, count in predicted_labels.value_counts().items()
     }
-
-    imputed_rows = 0
-    imputed_feature_cells = 0
-    if "imputed_feature_count" in results_df.columns:
-        imputation_counts = pd.to_numeric(
-            results_df["imputed_feature_count"], errors="coerce"
-        ).fillna(0)
-        imputed_rows = int(imputation_counts.gt(0).sum())
-        imputed_feature_cells = int(imputation_counts.sum())
 
     anomaly_count = 0
     if "is_anomaly" in results_df.columns:
@@ -361,7 +568,7 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
             .sum()
         )
 
-    known_attack_flags = predicted_labels.str.upper().ne("BENIGN").fillna(False)
+    known_attack_flags = predicted_labels.ne("BENIGN").fillna(False)
     any_flow_flag = known_attack_flags.copy()
     for flag_column in ("is_generalized_attack", "is_anomaly"):
         if flag_column in results_df.columns:
@@ -380,17 +587,18 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
     )
     source_burst_flow_count = source_burst_alert_count
 
+    flow_metadata = behavioral_flow_metadata(df)
+    ports = results_df.get("unique_destination_ports_per_source_minute")
+    destinations = results_df.get("unique_destination_ips_per_source_minute")
+    if ports is None or destinations is None:
+        diversity = source_minute_indicators(df, metadata=flow_metadata)
+        ports, destinations = diversity["ports"], diversity["destinations"]
     behavioral_events = source_minute_event_table(
         df,
-        results_df.get(
-            "unique_destination_ports_per_source_minute",
-            pd.Series(1, index=df.index),
-        ).to_numpy(),
-        results_df.get(
-            "unique_destination_ips_per_source_minute",
-            pd.Series(1, index=df.index),
-        ).to_numpy(),
-        getattr(detector, "source_burst_threshold", None),
+        ports,
+        destinations,
+        getattr(active, "source_burst_threshold", None),
+        metadata=flow_metadata,
     )
 
     source_burst_event_count = int(
@@ -405,7 +613,8 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
     ) if not behavioral_events.empty else 0
     behavioral_alerts = behavioral_events.to_dict(orient="records") if not behavioral_events.empty else []
 
-    target_flood_flags, target_flood_events = target_flood_analysis(df)
+    target_flood_flags, target_flood_events = target_flood_analysis(df, metadata=flow_metadata)
+    results_df["is_target_flood_activity"] = target_flood_flags
     target_flood_flow_count = int(target_flood_flags.sum())
     target_flood_alerts = target_flood_events.to_dict(orient="records") if not target_flood_events.empty else []
 
@@ -427,7 +636,7 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
         "high_rate_multiport_flow_count": high_rate_multiport_flow_count,
         "destination_port_diversity_threshold": PORT_DIVERSITY_THRESHOLD,
         "source_flow_burst_threshold": getattr(
-            detector, "source_burst_threshold", None
+            active, "source_burst_threshold", None
         ),
         "events": behavioral_alerts,
         "note": (
@@ -436,9 +645,54 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
         ),
     }
 
-    analysis_id = str(uuid4())
-    results_path = RESULTS_DIR / f"{analysis_id}.csv"
-    results_df.to_csv(results_path, index=False, na_rep="")
+    capture_filename = PureWindowsPath(original_filename).name
+    capture_format = suffix.removeprefix(".")
+    detector_provenance = describe_detector(active, source_format=capture_format)
+    detection_policy = describe_detection_policy(active, detector_provenance)
+    detection_policy["evaluation"] = evaluate_detection_policy(
+        actual_labels, results_df, flow_metadata.reset_index(drop=True), detection_policy,
+    )
+    analysis_manifest = {
+        "schema_version": 1,
+        "capture": {
+            "filename": capture_filename,
+            "format": capture_format,
+            "total_flows": len(df),
+            "sha256": capture_sha256,
+        },
+        "detector": detector_provenance,
+        "policy": {
+            "version": detection_policy["version"],
+            "sha256": detection_policy["sha256"],
+        },
+    }
+    if lifecycle_revision is not None:
+        analysis_manifest["lifecycle"] = {
+            "revision": lifecycle_revision,
+            "active": model_monitoring["active"],
+            "shadow": model_monitoring["shadow"],
+        }
+
+    results_path = output_dir / f"{analysis_id}.csv"
+    evidence_path = output_dir / f"{analysis_id}.sqlite3"
+    try:
+        with tempfile.TemporaryDirectory(prefix="evidence_", dir=output_dir) as directory:
+            staged_results = Path(directory) / "results.csv"
+            staged_evidence = Path(directory) / "evidence.sqlite3"
+            evidence_summary = store_evidence(
+                staged_evidence, results_df, df, active,
+                behavioral_alerts, target_flood_alerts, target_flood_flags,
+                checkpoint=checkpoint, metadata=flow_metadata,
+            )
+            if checkpoint is not None:
+                checkpoint("building_evidence")
+            results_df.to_csv(staged_results, index=False, na_rep="")
+            staged_evidence.replace(evidence_path)
+            staged_results.replace(results_path)
+    except Exception:
+        evidence_path.unlink(missing_ok=True)
+        results_path.unlink(missing_ok=True)
+        raise
 
     preview_df = results_df.head(PREVIEW_ROWS).replace([np.inf, -np.inf], np.nan)
     preview_df = preview_df.astype(object)
@@ -446,7 +700,7 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
 
     return {
         "analysis_id": analysis_id,
-        "filename": original_filename,
+        "filename": capture_filename,
         "total_flows": int(len(df)),
         "anomaly_count": anomaly_count,
         "generalized_attack_count": model_generalized_attack_count,
@@ -458,6 +712,7 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
         "target_flood_flow_count": target_flood_flow_count,
         "flagged_flow_count": flagged_flow_count,
         "behavioral_findings": behavioral_findings,
+        "evidence_summary": evidence_summary,
         "counting_note": (
             "All counts are flow-level. flagged_flow_count is the union of "
             "known-class model flags, generalized model flags, and anomalies. "
@@ -468,124 +723,20 @@ def _run_detection_pipeline(data_path: Path, original_filename: str, suffix: str
         "columns": list(results_df.columns),
         "results": preview_df.to_dict(orient="records"),
         "preview_rows": min(PREVIEW_ROWS, len(results_df)),
-        "download_url": f"/download/{analysis_id}",
         "evaluation": evaluation,
         "generalization_evaluation": generalization_evaluation,
+        "evaluation_summary": evaluation_summary,
+        "capture_model_comparison": comparison,
+        "model_monitoring": model_monitoring,
+        "detection_policy": detection_policy,
+        "analysis_manifest": analysis_manifest,
     }
-
-
-async def _handle_uploaded_file(file: UploadFile) -> Dict[str, Any]:
-    suffix = Path(file.filename or "").suffix.lower()
-    if suffix != ".csv" and suffix not in PCAP_SUFFIXES:
-        raise HTTPException(
-            status_code=400,
-            detail="Please upload a CSV or a PCAP/PCAPNG capture file.",
-        )
-
-    input_path = None
-    conversion_dir = None
-
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb",
-            suffix=suffix,
-            delete=False,
-        ) as temp:
-            input_path = Path(temp.name)
-            total_bytes = 0
-
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                if total_bytes > MAX_FILE_SIZE:
-                    raise HTTPException(
-                        status_code=413,
-                        detail="File is too large. Maximum size is 20 GiB.",
-                    )
-                temp.write(chunk)
-
-        if total_bytes == 0:
-            raise HTTPException(
-                status_code=400,
-                detail="The uploaded file is empty.",
-            )
-
-        data_path = input_path
-        if suffix in PCAP_SUFFIXES:
-            conversion_dir = Path(tempfile.mkdtemp(prefix="netra_pcap_"))
-            data_path = conversion_dir / "flows.csv"
-            try:
-                convert_pcap_to_csv(input_path, data_path)
-            except FileNotFoundError as exc:
-                raise HTTPException(status_code=503, detail=str(exc)) from exc
-            except TimeoutError as exc:
-                raise HTTPException(status_code=408, detail=str(exc)) from exc
-            except RuntimeError as exc:
-                raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-            if data_path.stat().st_size > MAX_CONVERTED_FILE_SIZE:
-                raise HTTPException(
-                    status_code=413,
-                    detail="Converted flow data exceeds the 40 GiB processing limit.",
-                )
-
-        return _run_detection_pipeline(data_path, Path(file.filename).name, suffix)
-
-    finally:
-        if input_path is not None:
-            input_path.unlink(missing_ok=True)
-        if conversion_dir is not None:
-            shutil.rmtree(conversion_dir, ignore_errors=True)
-        await file.close()
-
-
-@app.post("/analyze")
-async def analyze(
-    request: Request,
-    file: Optional[UploadFile] = File(None),
-    pcap_file: Optional[UploadFile] = File(None),
-    csv_file: Optional[UploadFile] = File(None),
-):
-    target = file or pcap_file or csv_file
-    if target is None:
-        form = await request.form()
-        for field in ("file", "pcap_file", "csv_file"):
-            if field in form and hasattr(form[field], "filename"):
-                target = form[field]
-                break
-    if target is None:
-        raise HTTPException(status_code=400, detail="No file uploaded. Key 'file' expected.")
-    return await _handle_uploaded_file(target)
-
-
-@app.post("/analyze-csv")
-async def analyze_csv(
-    file: Optional[UploadFile] = File(None),
-    csv_file: Optional[UploadFile] = File(None),
-):
-    target = file or csv_file
-    if target is None:
-        raise HTTPException(status_code=400, detail="No CSV file uploaded.")
-    return await _handle_uploaded_file(target)
-
-
-@app.post("/analyze-pcap")
-async def analyze_pcap(
-    file: Optional[UploadFile] = File(None),
-    pcap_file: Optional[UploadFile] = File(None),
-):
-    target = file or pcap_file
-    if target is None:
-        raise HTTPException(status_code=400, detail="No PCAP file uploaded.")
-    return await _handle_uploaded_file(target)
 
 
 @app.get("/samples")
 def list_samples():
-    """List pre-packaged benchmark PCAPs for 1-click viva / presentation demos."""
-    return [
+    """List the benchmark PCAPs installed on this server."""
+    samples = [
         {
             "id": "connect_scan",
             "name": "TCP Connect PortScan",
@@ -632,39 +783,7 @@ def list_samples():
             "description": "Normal benign application traffic with zero attacks or anomalous flows",
         },
     ]
-
-
-@app.post("/analyze-sample/{sample_id}")
-def analyze_sample(sample_id: str):
-    """Analyze one of the pre-packaged test PCAPs directly for an instant live demo."""
-    sample_map = {
-        "connect_scan": "connect_scan.pcap",
-        "syn_flood": "syn_flood.pcap",
-        "udp_flood": "udp_flood.pcap",
-        "mixed_scan_and_benign": "mixed_scan_and_benign.pcap",
-        "benign_only": "benign_only.pcap",
-    }
-    filename = sample_map.get(sample_id)
-    if not filename:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Unknown sample ID '{sample_id}'. Available: {list(sample_map.keys())}",
-        )
-
-    pcap_path = TEST_PCAPS_DIR / filename
-    if not pcap_path.exists():
-        raise HTTPException(
-            status_code=404,
-            detail=f"Sample file not found on server disk: {pcap_path}",
-        )
-
-    conversion_dir = Path(tempfile.mkdtemp(prefix=f"netra_sample_{sample_id}_"))
-    data_path = conversion_dir / "flows.csv"
-    try:
-        convert_pcap_to_csv(pcap_path, data_path)
-        return _run_detection_pipeline(data_path, filename, ".pcap")
-    finally:
-        shutil.rmtree(conversion_dir, ignore_errors=True)
+    return [sample for sample in samples if (TEST_PCAPS_DIR / sample["filename"]).is_file()]
 
 
 @app.get("/simulate-stream")
@@ -709,26 +828,562 @@ def simulate_stream():
     }
 
 
-@app.get("/download/{analysis_id}")
-def download_results(analysis_id: str):
-    try:
-        safe_id = str(__import__("uuid").UUID(analysis_id))
-    except (ValueError, AttributeError):
+def _flow_page(path, *, q, signal, event_id, limit, offset):
+    if signal not in FLOW_SIGNALS:
         raise HTTPException(
-            status_code=400,
-            detail="Invalid analysis ID.",
+            status_code=422,
+            detail=f"Unknown flow signal. Use one of: {', '.join(FLOW_SIGNALS)}.",
         )
-
-    results_path = RESULTS_DIR / f"{safe_id}.csv"
-
-    if not results_path.is_file():
-        raise HTTPException(
-            status_code=404,
-            detail="Results file not found. Please analyze the capture again.",
-        )
-
-    return FileResponse(
-        path=results_path,
-        media_type="text/csv",
-        filename=f"netra_detection_results_{safe_id[:8]}.csv",
+    return query_flows(
+        path, q=q, signal=signal, event_id=event_id,
+        limit=limit, offset=offset,
     )
+
+
+def _incident_detail(path, incident_id, *, review_limit=1, review_offset=0):
+    try:
+        return read_incident(path, incident_id, review_limit=review_limit, review_offset=review_offset)
+    except IncidentNotFound as exc:
+        raise JobError(404, "Incident not found in this analysis.") from exc
+
+
+def _incident_flows(path, incident_id, *, limit, offset, flow_number=None):
+    _incident_detail(path, incident_id)
+    return query_flows(
+        path, q="", signal="all", event_id=None, incident_id=incident_id,
+        flow_number=flow_number, limit=limit, offset=offset,
+    )
+
+
+def _replay_pages(
+    flow_limit: int = Query(25, ge=1, le=100),
+    flow_offset: int = Query(0, ge=0, le=2_147_483_647),
+    event_limit: int = Query(10, ge=1, le=100),
+    event_offset: int = Query(0, ge=0, le=2_147_483_647),
+    incident_limit: int = Query(10, ge=1, le=100),
+    incident_offset: int = Query(0, ge=0, le=2_147_483_647),
+):
+    return {
+        "flow_limit": flow_limit, "flow_offset": flow_offset,
+        "event_limit": event_limit, "event_offset": event_offset,
+        "incident_limit": incident_limit, "incident_offset": incident_offset,
+    }
+
+
+def _replay_overview(path, *, buckets):
+    try:
+        return read_replay(path, buckets=buckets)
+    except ReplayUnavailable as exc:
+        raise JobError(409, "Replay is unavailable for this analysis. Analyze the capture again.") from exc
+
+
+def _replay_window(path, window_index, pages):
+    try:
+        return read_replay_window(path, window_index, **pages)
+    except ReplayUnavailable as exc:
+        raise JobError(409, "Replay is unavailable for this analysis. Analyze the capture again.") from exc
+    except ReplayWindowNotFound as exc:
+        raise JobError(404, "Replay window not found in this analysis.") from exc
+
+
+def _convert_job_capture(input_path, output_path, checkpoint):
+    if find_spec("cicflowmeter") is None or find_spec("scapy") is None:
+        raise JobError(503, "PCAP conversion is unavailable. Install requirements-pcap.txt or upload a flow CSV.")
+    # Use a child process so cancellation and a conversion deadline can stop the
+    # offline packet reader even if its parser is blocked.
+    converter = """
+import sys
+from src.pcap_converter import convert_pcap_to_csv
+if sys.platform != "win32":
+    import resource
+    budget = int(sys.argv[3])
+    resource.setrlimit(resource.RLIMIT_FSIZE, (budget, budget))
+convert_pcap_to_csv(sys.argv[1], sys.argv[2])
+"""
+    checkpoint("converting")
+    deadline = monotonic() + MAX_JOB_CONVERSION_SECONDS
+    with subprocess.Popen(
+        [sys.executable, "-c", converter, str(input_path), str(output_path), str(MAX_JOB_CONVERTED_BYTES)],
+        cwd=PROJECT_ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ) as process:
+        try:
+            while True:
+                checkpoint("converting")
+                if output_path.exists() and output_path.stat().st_size >= MAX_JOB_CONVERTED_BYTES:
+                    raise JobError(413, "Converted flow data exceeds the job limit. Choose a smaller capture.")
+                if monotonic() >= deadline:
+                    raise JobError(408, "Capture conversion timed out. Choose a smaller capture.")
+                try:
+                    exit_code = process.wait(timeout=0.2)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if process.poll() is None:
+                process.kill()
+        checkpoint("converting")
+    if output_path.exists() and output_path.stat().st_size >= MAX_JOB_CONVERTED_BYTES:
+        raise JobError(413, "Converted flow data exceeds the job limit. Choose a smaller capture.")
+    if exit_code != 0 or not output_path.is_file() or output_path.stat().st_size == 0:
+        raise JobError(422, "The capture could not be converted into flow records.")
+
+
+def _process_analysis_job(upload_path, filename, analysis_id, work_dir, checkpoint):
+    suffix = Path(filename).suffix.lower()
+    converted_path = None
+    try:
+        if suffix in PCAP_SUFFIXES:
+            converted_path = work_dir / "converted.csv"
+            _convert_job_capture(upload_path, converted_path, checkpoint)
+        result = _run_detection_pipeline(
+            converted_path or upload_path, filename, suffix,
+            raw_capture_path=upload_path, analysis_id=analysis_id, output_dir=work_dir,
+            checkpoint=checkpoint,
+        )
+    except HTTPException as exc:
+        raise JobError(exc.status_code, str(exc.detail)) from exc
+    finally:
+        if converted_path is not None:
+            converted_path.unlink(missing_ok=True)
+    result["job_id"] = analysis_id
+    result["download_url"] = f"/jobs/{analysis_id}/download"
+    result["evidence_base"] = f"/jobs/{analysis_id}"
+    return result
+
+
+job_manager = AnalysisJobManager(
+    RESULTS_DIR / "jobs", _process_analysis_job,
+    max_upload_bytes=MAX_JOB_UPLOAD_BYTES,
+    max_records=16,
+)
+
+
+@app.exception_handler(JobError)
+async def handle_job_error(_request: Request, exc: JobError):
+    headers = {"Cache-Control": "no-store"}
+    if exc.status_code == 401:
+        headers["WWW-Authenticate"] = "Bearer"
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
+
+
+def _private_job_headers(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+
+
+def _job_token(request: Request) -> str:
+    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token or len(token) > 512:
+        raise JobError(401, "A valid analysis session is required.")
+    return token
+
+
+def _job_filename(filename):
+    filename = Path(filename.replace("\\", "/")).name
+    if any(ord(character) < 32 for character in filename) or len(filename) > 255:
+        raise JobError(400, "Invalid capture filename.")
+    suffix = Path(filename).suffix.lower()
+    if suffix != ".csv" and suffix not in PCAP_SUFFIXES:
+        raise JobError(400, "Choose a CSV, PCAP, PCAPNG, or PCAP10 file.")
+    return filename
+
+
+def _require_job_detector():
+    if detector is None:
+        raise JobError(503, "Detection models are unavailable.")
+
+
+def _integration_access(request: Request):
+    if not INTEGRATION_TOKEN:
+        raise JobError(503, "The operator has not enabled integration access.")
+    supplied = request.headers.get("X-Netra-Integration-Token", "")
+    if len(supplied) > 512 or not hmac.compare_digest(supplied.encode(), INTEGRATION_TOKEN.encode()):
+        raise JobError(403, "A valid integration operator key is required.")
+
+
+@app.get("/integrations/status", dependencies=[Depends(_private_job_headers)])
+def integration_status():
+    return {
+        "feed_configured": bool(INTEGRATION_TOKEN and FLOW_FEED_DIR),
+        "siem_outbox_configured": bool(INTEGRATION_TOKEN and SIEM_OUTBOX_DIR),
+        "operator_token_required": bool(INTEGRATION_TOKEN),
+    }
+
+
+@app.get("/integrations/feeds", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
+def integration_feeds():
+    if FLOW_FEED_DIR is None:
+        raise JobError(503, "No read-only flow feed is configured.")
+    try:
+        return {"snapshots": list_flow_snapshots(FLOW_FEED_DIR, max_bytes=MAX_JOB_UPLOAD_BYTES)}
+    except FlowFeedError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+
+
+@app.get("/models/lifecycle/status", dependencies=[Depends(_private_job_headers)])
+def model_lifecycle_status():
+    runtime = detector
+    available = isinstance(runtime, ModelLifecycle)
+    state = runtime.describe() if available else {}
+    return {
+        "available": available,
+        "operator_token_required": bool(INTEGRATION_TOKEN),
+        **{key: state.get(key) for key in ("revision", "active", "shadow", "previous_active", "shadow_error")},
+    }
+
+
+def _lifecycle_registry():
+    runtime = detector
+    if not isinstance(runtime, ModelLifecycle):
+        raise JobError(503, "The model lifecycle registry is unavailable.")
+    return runtime
+
+
+@app.get("/models/lifecycle", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
+def describe_model_lifecycle():
+    return _lifecycle_registry().describe()
+
+
+class LifecycleChange(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+    expected_revision: int = Field(ge=0, strict=True)
+
+
+class ShadowChange(LifecycleChange):
+    filename: str | None = Field(..., max_length=64)
+
+
+def _change_lifecycle(operation, *args):
+    try:
+        return operation(*args)
+    except LifecycleError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+
+
+@app.post("/models/lifecycle/shadow", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
+def select_shadow_model(change: ShadowChange):
+    return _change_lifecycle(
+        _lifecycle_registry().select_shadow, change.filename, change.reason, change.expected_revision,
+    )
+
+
+@app.post("/models/lifecycle/promote", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
+def promote_shadow_model(change: LifecycleChange):
+    return _change_lifecycle(_lifecycle_registry().promote, change.reason, change.expected_revision)
+
+
+@app.post("/models/lifecycle/rollback", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
+def rollback_active_model(change: LifecycleChange):
+    return _change_lifecycle(_lifecycle_registry().rollback, change.reason, change.expected_revision)
+
+
+jobs = APIRouter(prefix="/jobs", dependencies=[Depends(_private_job_headers)])
+
+
+@jobs.post("/session")
+def create_job_session():
+    return {"token": job_manager.issue_session(), "max_upload_bytes": MAX_JOB_UPLOAD_BYTES}
+
+
+async def _store_job_upload(request, path, token, job_id):
+    length = 0
+    with path.open("wb") as output:
+        async for chunk in request.stream():
+            job_manager.check_upload(token, job_id)
+            length += len(chunk)
+            if length > MAX_JOB_UPLOAD_BYTES:
+                raise JobError(413, f"Capture exceeds the {MAX_JOB_UPLOAD_BYTES // (1024 * 1024)} MiB upload limit.")
+            output.write(chunk)
+    if length == 0:
+        raise JobError(400, "Capture is empty.")
+
+
+@jobs.post("", status_code=202)
+async def create_analysis_job(
+    request: Request,
+    filename: str = Query(..., min_length=1, max_length=255),
+    submission_id: UUID | None = Query(None),
+    token: str = Depends(_job_token),
+):
+    _require_job_detector()
+    filename = _job_filename(filename)
+    declared_length = request.headers.get("Content-Length")
+    if declared_length is not None:
+        if not declared_length.isascii() or not declared_length.isdecimal() or len(declared_length) > 20:
+            raise JobError(400, "Invalid upload length.")
+        if int(declared_length) > MAX_JOB_UPLOAD_BYTES:
+            raise JobError(413, f"Capture exceeds the {MAX_JOB_UPLOAD_BYTES // (1024 * 1024)} MiB upload limit.")
+
+    job_id, path, existing = job_manager.reserve_submission(
+        token, filename, str(submission_id) if submission_id is not None else None, source="upload",
+    )
+    if existing is not None:
+        return existing
+    try:
+        await asyncio.wait_for(_store_job_upload(request, path, token, job_id), timeout=MAX_JOB_UPLOAD_SECONDS)
+        return job_manager.enqueue(token, job_id)
+    except asyncio.TimeoutError as exc:
+        job_manager.abort_upload(token, job_id)
+        raise JobError(408, "Upload timed out. Please try again.") from exc
+    except ClientDisconnect as exc:
+        job_manager.abort_upload(token, job_id)
+        raise JobError(400, "Upload interrupted.") from exc
+    except BaseException:
+        job_manager.abort_upload(token, job_id)
+        raise
+
+
+@jobs.post("/samples/{sample_id}", status_code=202)
+def create_sample_job(
+    sample_id: str,
+    submission_id: UUID | None = Query(None),
+    token: str = Depends(_job_token),
+):
+    _require_job_detector()
+    filename = SAMPLE_FILES.get(sample_id)
+    if filename is None:
+        raise JobError(404, "Sample capture is unavailable.")
+    job_id, path, existing = job_manager.reserve_submission(
+        token, filename, str(submission_id) if submission_id is not None else None, source="sample",
+    )
+    if existing is not None:
+        return existing
+    try:
+        source = TEST_PCAPS_DIR / filename
+        if not source.is_file():
+            raise JobError(404, "Sample capture is unavailable.")
+        if source.stat().st_size > MAX_JOB_UPLOAD_BYTES:
+            raise JobError(413, "Sample capture exceeds the job upload limit.")
+        shutil.copyfile(source, path)
+        return job_manager.enqueue(token, job_id)
+    except BaseException:
+        job_manager.abort_upload(token, job_id)
+        raise
+
+
+@jobs.post("/feeds/{snapshot_id}", status_code=202, dependencies=[Depends(_integration_access)])
+def create_feed_job(snapshot_id: FlowSnapshotId, token: str = Depends(_job_token)):
+    _require_job_detector()
+    if FLOW_FEED_DIR is None:
+        raise JobError(503, "No read-only flow feed is configured.")
+    job_id = None
+    try:
+        snapshot = get_flow_snapshot(FLOW_FEED_DIR, snapshot_id, max_bytes=MAX_JOB_UPLOAD_BYTES)
+        job_id, path, existing = job_manager.reserve_feed(token, _job_filename(snapshot.name), snapshot.id)
+        if existing is not None:
+            return existing
+        digest = copy_flow_snapshot(
+            FLOW_FEED_DIR, snapshot, path, max_bytes=MAX_JOB_UPLOAD_BYTES,
+            checkpoint=lambda: job_manager.check_upload(token, job_id),
+        )
+        return job_manager.enqueue_feed(token, job_id, digest)
+    except FlowFeedError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+    finally:
+        if job_id is not None:
+            job_manager.abort_upload(token, job_id)
+
+
+@jobs.get("/submissions/{submission_id}")
+def get_analysis_submission(submission_id: UUID, token: str = Depends(_job_token)):
+    return job_manager.get_submission(token, str(submission_id))
+
+
+@jobs.get("/{job_id}")
+def get_analysis_job(job_id: str, token: str = Depends(_job_token)):
+    return job_manager.get(token, job_id)
+
+
+@jobs.delete("/{job_id}")
+def cancel_analysis_job(job_id: str, token: str = Depends(_job_token)):
+    return job_manager.cancel(token, job_id)
+
+
+@jobs.get("/{job_id}/flows")
+def job_flows(
+    job_id: str,
+    q: str = Query("", max_length=200),
+    signal: str = Query("all"),
+    event_id: Optional[str] = Query(None, min_length=1, max_length=100),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return _flow_page(path, q=q, signal=signal, event_id=event_id, limit=limit, offset=offset)
+
+
+@jobs.get("/{job_id}/events")
+def job_events(
+    job_id: str,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return query_events(path, limit=limit, offset=offset)
+
+
+@jobs.get("/{job_id}/incidents")
+def job_incidents(
+    job_id: str,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return query_incidents(path, limit=limit, offset=offset)
+
+
+@jobs.get("/{job_id}/incidents/{incident_id}")
+def job_incident(
+    job_id: str,
+    incident_id: IncidentId,
+    review_limit: int = Query(20, ge=1, le=100),
+    review_offset: int = Query(0, ge=0, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return _incident_detail(path, incident_id, review_limit=review_limit, review_offset=review_offset)
+
+
+@jobs.get("/{job_id}/incidents/{incident_id}/flows")
+def job_incident_flows(
+    job_id: str,
+    incident_id: IncidentId,
+    limit: int = Query(25, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=2_147_483_647),
+    flow_number: Optional[int] = Query(None, ge=1, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return _incident_flows(path, incident_id, limit=limit, offset=offset, flow_number=flow_number)
+
+
+class IncidentFeedback(BaseModel):
+    disposition: Literal["confirmed", "false_positive", "needs_review"]
+    note: str = Field(default="", max_length=1000)
+    submission_id: UUID
+
+
+@jobs.post("/{job_id}/incidents/{incident_id}/feedback")
+def submit_incident_feedback(
+    job_id: str,
+    incident_id: IncidentId,
+    feedback: IncidentFeedback,
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        try:
+            return record_feedback(
+                path, incident_id, disposition=feedback.disposition,
+                note=feedback.note.strip(), submission_id=str(feedback.submission_id),
+            )
+        except IncidentNotFound as exc:
+            raise JobError(404, "Incident not found in this analysis.") from exc
+        except FeedbackConflict as exc:
+            raise JobError(409, "This review submission ID was already used for different feedback.") from exc
+
+
+@jobs.get("/{job_id}/replay")
+def job_replay(
+    job_id: str,
+    buckets: int = Query(60, ge=1, le=120),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return _replay_overview(path, buckets=buckets)
+
+
+@jobs.get("/{job_id}/replay/windows/{window_index}")
+def job_replay_window(
+    job_id: str,
+    window_index: ReplayWindowIndex,
+    pages: dict = Depends(_replay_pages),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        return _replay_window(path, window_index, pages)
+
+
+def _job_siem_export(token, job_id):
+    status = job_manager.get(token, job_id)
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        manifest = status.get("result", {}).get("analysis_manifest", {})
+        capture_digest = manifest.get("capture", {}).get("sha256")
+        policy_digest = manifest.get("policy", {}).get("sha256")
+        if not capture_digest or not policy_digest:
+            raise JobError(409, "Capture provenance is unavailable. Analyze the capture again to export findings.")
+        try:
+            return build_siem_export(path, capture_sha256=capture_digest, policy_sha256=policy_digest)
+        except SiemExportError as exc:
+            raise JobError(exc.status_code, exc.detail) from exc
+
+
+@jobs.get("/{job_id}/siem-export")
+def download_siem_findings(job_id: str, token: str = Depends(_job_token)):
+    export = _job_siem_export(token, job_id)
+    return Response(
+        content=export.content,
+        media_type="application/x-ndjson",
+        headers={
+            "Content-Disposition": f'attachment; filename="netra-{export.export_id}.ndjson"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@jobs.post("/{job_id}/siem-export", dependencies=[Depends(_integration_access)])
+def publish_siem_findings(job_id: str, token: str = Depends(_job_token)):
+    if SIEM_OUTBOX_DIR is None:
+        raise JobError(503, "No local SIEM outbox is configured.")
+    export = _job_siem_export(token, job_id)
+    try:
+        return publish_siem_export(SIEM_OUTBOX_DIR, export)
+    except SiemExportError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+
+
+class JobDownload(FileResponse):
+    def __init__(self, path, lease, filename):
+        super().__init__(path, media_type="text/csv", filename=filename, headers={"Cache-Control": "no-store"})
+        self.lease = lease
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.lease.__exit__(None, None, None)
+
+
+@jobs.get("/{job_id}/download")
+def download_job_result(job_id: str, token: str = Depends(_job_token)):
+    lease = job_manager.result_file(token, job_id, ".csv")
+    path = lease.__enter__()
+    try:
+        return JobDownload(path, lease, f"netra_detection_results_{path.stem[:8]}.csv")
+    except BaseException:
+        lease.__exit__(*sys.exc_info())
+        raise
+
+
+app.include_router(jobs)
+
+
+@app.post("/analyze", include_in_schema=False)
+@app.post("/analyze-csv", include_in_schema=False)
+@app.post("/analyze-pcap", include_in_schema=False)
+@app.post("/analyze-sample/{sample_id}", include_in_schema=False)
+@app.get("/analyses/{analysis_path:path}", include_in_schema=False)
+@app.get("/download/{analysis_id}", include_in_schema=False)
+def retired_analysis_endpoint():
+    return JSONResponse(
+        {"detail": "This analysis endpoint has moved. Start a private session at POST /jobs/session and use /jobs."},
+        status_code=410,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+if FRONTEND_DIR is not None and FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR), name="frontend")

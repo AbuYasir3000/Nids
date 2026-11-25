@@ -2,7 +2,7 @@
 joblib
 matplotlib
 numpy
-pandas
+pandas>=2.0
 plotly
 python-multipart
 scikit-learn
