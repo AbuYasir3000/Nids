@@ -1,0 +1,499 @@
+{
+  "reports": [
+    {
+      "accepted_by_label": {
+        "BENIGN": 97662,
+        "DDoS": 128027
+      },
+      "accepted_rows": 225689,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 225689,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 2,
+        "unsupported_protocol": 54
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 2
+        },
+        "unsupported_protocol": {
+          "BENIGN": 54
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 97718,
+        "DDoS": 128027
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 2
+      },
+      "rows_seen": 225745,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-07",
+        "capture_id": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "1f779b4f0d78f9225554c4de53b5a2c07912b60dcd136ee4c5c1d0d2496b7cc4",
+        "size_bytes": 96101069
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 127406,
+        "PortScan": 158924
+      },
+      "accepted_rows": 286330,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 286330,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 36,
+        "unsupported_protocol": 101
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 36
+        },
+        "unsupported_protocol": {
+          "BENIGN": 95,
+          "PortScan": 6
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 127537,
+        "PortScan": 158930
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 36
+      },
+      "rows_seen": 286467,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-07",
+        "capture_id": "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "7e2ddaa80a5849ba629463296b6128436c161b4a32e8034bb5beae06b0c45e08",
+        "size_bytes": 101874777
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 188906,
+        "Bot": 1966
+      },
+      "accepted_rows": 190872,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 190872,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 9,
+        "unsupported_protocol": 152
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 9
+        },
+        "unsupported_protocol": {
+          "BENIGN": 152
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 189067,
+        "Bot": 1966
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 9
+      },
+      "rows_seen": 191033,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-07",
+        "capture_id": "Friday-WorkingHours-Morning.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "c061cd98f39d8054aeaed6244a5129a20b3985983d0d022b860ae8aa07fe8d21",
+        "size_bytes": 75386737
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 529586
+      },
+      "accepted_rows": 529586,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 529586,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 15,
+        "unsupported_protocol": 317
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 15
+        },
+        "unsupported_protocol": {
+          "BENIGN": 317
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 529918
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 15
+      },
+      "rows_seen": 529918,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-03",
+        "capture_id": "Monday-WorkingHours.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "96f26aea87d513073769b48ce204c2921791149e1c6225f7db65a3fed7973820",
+        "size_bytes": 268649908
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 288277,
+        "Infiltration": 36
+      },
+      "accepted_rows": 288313,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 288313,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 4,
+        "unsupported_protocol": 285
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 4
+        },
+        "unsupported_protocol": {
+          "BENIGN": 285
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 288566,
+        "Infiltration": 36
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 4
+      },
+      "rows_seen": 288602,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-06",
+        "capture_id": "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "d74238e054023c8bd4d8056650463cadb25c100fb0e26ebd4272c07b5c022c4b",
+        "size_bytes": 108723183
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 168034,
+        "Web Brute Force": 1507,
+        "Web SQL Injection": 21,
+        "Web XSS": 652
+      },
+      "accepted_rows": 170214,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 170214,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 11,
+        "missing_label": 288602,
+        "unsupported_protocol": 141
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 11
+        },
+        "missing_label": {
+          "": 288602
+        },
+        "unsupported_protocol": {
+          "BENIGN": 141
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "": 288602,
+        "BENIGN": 168186,
+        "Web Attack \u2013 Brute Force": 1507,
+        "Web Attack \u2013 Sql Injection": 21,
+        "Web Attack \u2013 XSS": 652
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 11
+      },
+      "rows_seen": 458968,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-06",
+        "capture_id": "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "e3deaff483d18b53b100a441dff9b8919416df8876b4edcc0f0d1e4bf48397d0",
+        "size_bytes": 92030223
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 431741,
+        "FTP Brute Force": 7938,
+        "SSH Brute Force": 5897
+      },
+      "accepted_rows": 445576,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 445576,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 17,
+        "unsupported_protocol": 316
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 17
+        },
+        "unsupported_protocol": {
+          "BENIGN": 316
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 432074,
+        "FTP-Patator": 7938,
+        "SSH-Patator": 5897
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 17
+      },
+      "rows_seen": 445909,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-04",
+        "capture_id": "Tuesday-WorkingHours.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "ae9c88e10c41a8eb1ff454ae98bc513454925097d0b0b57180f94e79de445815",
+        "size_bytes": 174696560
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 439680,
+        "DoS GoldenEye": 10293,
+        "DoS Hulk": 231073,
+        "DoS Slowhttptest": 5499,
+        "DoS Slowloris": 5796,
+        "Heartbleed": 11
+      },
+      "accepted_rows": 692352,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 692352,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "invalid_features": 21,
+        "unsupported_protocol": 330
+      },
+      "excluded_by_reason_and_raw_label": {
+        "invalid_features": {
+          "BENIGN": 21
+        },
+        "unsupported_protocol": {
+          "BENIGN": 330
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "BENIGN": 440031,
+        "DoS GoldenEye": 10293,
+        "DoS Hulk": 231073,
+        "DoS Slowhttptest": 5499,
+        "DoS slowloris": 5796,
+        "Heartbleed": 11
+      },
+      "invalid_feature_counts": {
+        "flow_duration_us": 21
+      },
+      "rows_seen": 692703,
+      "source": {
+        "capture_group": "cic-ids2017/2017-07-05",
+        "capture_id": "Wednesday-workingHours.pcap_ISCX.csv",
+        "dataset_id": "cic-ids2017-generated-flows",
+        "has_both_endpoint_columns": true,
+        "sha256": "ed538e85b84181e8897dedb3d37d365982f44b27eccd67c477581a8b65f3d170",
+        "size_bytes": 285642925
+      }
+    },
+    {
+      "accepted_by_label": {
+        "BENIGN": 232098,
+        "Infiltration": 91853
+      },
+      "accepted_rows": 323951,
+      "accepted_timestamp_coverage": {
+        "explicit_utc": 0,
+        "local_date_differs_from_recording_day": 0,
+        "missing": 0,
+        "source_local": 323951,
+        "unparseable": 0
+      },
+      "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "contract_version": "netraids-shared-cic-flow-v1",
+      "excluded_by_reason": {
+        "repeated_header": 25,
+        "unsupported_protocol": 7149
+      },
+      "excluded_by_reason_and_raw_label": {
+        "repeated_header": {
+          "Label": 25
+        },
+        "unsupported_protocol": {
+          "Benign": 5939,
+          "Infilteration": 1210
+        }
+      },
+      "feature_columns": [
+        "flow_duration_us",
+        "forward_packets",
+        "backward_packets",
+        "forward_payload_bytes",
+        "backward_payload_bytes",
+        "packets_per_second",
+        "payload_bytes_per_second"
+      ],
+      "input_by_raw_label": {
+        "Benign": 238037,
+        "Infilteration": 93063
+      },
+      "invalid_feature_counts": {},
+      "rows_seen": 331125,
+      "source": {
+        "capture_group": "cse-cic-ids2018/2018-03-01",
+        "capture_id": "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+        "dataset_id": "cse-cic-ids2018-aws-flow-csv",
+        "has_both_endpoint_columns": false,
+        "sha256": "b0534c5d7d8b41e03df71c6966c995d116a8ed28e61f377c8b14cdf5d28f4edf",
+        "size_bytes": 107842858
+      }
+    }
+  ],
+  "scope": "Phase 15 structural qualification before deduplication or split assignment"
+}

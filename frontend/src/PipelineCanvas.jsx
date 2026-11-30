@@ -1,196 +1,246 @@
 import { useEffect, useRef } from "react";
+import { REPLAY_WINDOWS } from "./pipeline-example.mjs";
 
 const WIDTH = 720;
-const HEIGHT = 520;
-const MINT = "#78ffcf";
-const BLUE = "#90bfff";
-const AMBER = "#ffc479";
+const HEIGHT = 440;
+const INK = "#e7f4ff";
+const MUTED = "#a7bdcb";
+const MINT = "#78f5cb";
+const BLUE = "#92c6ff";
+const AMBER = "#ffd194";
+const PINK = "#ffb2a5";
+const VIOLET = "#c5b4ff";
 const COLORS = [MINT, BLUE, AMBER];
-const PARTICLES_PER_LANE = 20;
-const PARTICLES = Array.from({ length: COLORS.length * PARTICLES_PER_LANE }, (_, index) => {
-  const lane = index % COLORS.length;
-  const sample = Math.floor(index / COLORS.length);
-  const angle = index * 2.39996;
-  const height = 1 - 2 * (index + 0.5) / (COLORS.length * PARTICLES_PER_LANE);
+const LINE = "#375267";
+const PANEL = "#101f2c";
 
-  return { lane, sample, angle, height, radius: Math.sqrt(1 - height ** 2) };
-});
+const LANES = [
+  { label: "Known class", model: "Random Forest", color: MINT },
+  { label: "Outlier score", model: "Isolation Forest", color: BLUE },
+  { label: "Attack score", model: "Binary classifier", color: AMBER },
+];
 
-function mix(start, end, weight) {
-  return start + (end - start) * weight;
+const FLOWS = [
+  { id: "F-01", detail: "No flags", color: MUTED },
+  { id: "F-02", detail: "Known class", color: MINT },
+  { id: "F-03", detail: "Outlier", color: BLUE },
+];
+
+function ease(value) {
+  return value * value * (3 - 2 * value);
 }
 
-function ease(value, from, to) {
-  const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-}
-
-function stroke(ctx, color, opacity, width = 1) {
-  ctx.globalAlpha = opacity;
+function line(ctx, coordinates, color = LINE, width = 1) {
+  ctx.beginPath();
+  coordinates.forEach(([x, y], index) => {
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.stroke();
 }
 
-function circle(ctx, x, y, radius) {
+function curve(ctx, [x, y], [targetX, targetY], color = LINE, width = 1.5) {
+  const center = (x + targetX) / 2;
   ctx.beginPath();
-  ctx.arc(x, y, radius, 0, 2 * Math.PI);
+  ctx.moveTo(x, y);
+  ctx.bezierCurveTo(center, y, center, targetY, targetX, targetY);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 
-function dot(ctx, x, y, color, radius, opacity) {
-  circle(ctx, x, y, radius);
-  ctx.globalAlpha = opacity;
+function box(ctx, x, y, width, height, border = LINE, fill = PANEL) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, 12);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function dot(ctx, x, y, color, radius = 4) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
   ctx.fillStyle = color;
   ctx.fill();
 }
 
-function drawGrid(ctx, progress) {
-  const horizon = mix(274, 351, progress);
-  const vanishing = mix(280, 540, progress);
+function text(ctx, value, x, y, { color = INK, size = 18, mono = false, align = "left" } = {}) {
+  ctx.font = `600 ${size}px ${mono ? "ui-monospace, monospace" : "system-ui, sans-serif"}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = color;
+  ctx.fillText(value, x, y);
+}
+
+function drawGrid(ctx, position) {
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  const offset = position * 7;
   ctx.beginPath();
-  for (let x = -640; x <= WIDTH + 640; x += 72) {
-    ctx.moveTo(vanishing, horizon);
-    ctx.lineTo(x, HEIGHT);
+  for (let x = 28 + offset; x < WIDTH; x += 34) {
+    ctx.moveTo(x, 14);
+    ctx.lineTo(x, HEIGHT - 14);
   }
-  for (const t of [0.07, 0.13, 0.22, 0.36, 0.54, 0.75, 1]) {
-    const y = mix(horizon, HEIGHT, t);
-    ctx.moveTo(0, y);
-    ctx.lineTo(WIDTH, y);
+  for (let y = 14 + offset; y < HEIGHT; y += 34) {
+    ctx.moveTo(28, y);
+    ctx.lineTo(WIDTH - 28, y);
   }
-  stroke(ctx, BLUE, 0.12);
+  ctx.strokeStyle = LINE;
+  ctx.stroke();
+  ctx.restore();
 }
 
-function drawCapture(ctx, progress, opacity) {
-  if (opacity <= 0) return;
-  const pulse = ease(progress, 0, 0.43);
-  const centerX = 356 + pulse * 52;
-
-  for (const [radius, rotation] of [[160, -0.33], [189, 0.36], [219, -0.49]]) {
-    ctx.beginPath();
-    ctx.ellipse(centerX, 250, radius, 22 + radius * 0.31, rotation + pulse * 0.48, 0, Math.PI * 2);
-    stroke(ctx, BLUE, 0.34 * opacity);
-    const position = pulse * 2.6 + radius * 0.12;
-    const x = Math.cos(position) * radius;
-    const y = Math.sin(position) * (22 + radius * 0.31);
-    const adjusted = rotation + pulse * 0.48;
-    dot(ctx, centerX + x * Math.cos(adjusted) - y * Math.sin(adjusted),
-      250 + x * Math.sin(adjusted) + y * Math.cos(adjusted), MINT, 3.3, opacity);
-  }
-
-  circle(ctx, centerX, 250, 102 + pulse * 28);
-  ctx.setLineDash([2, 8]);
-  stroke(ctx, MINT, opacity * 0.38);
+function drawCapture(ctx, progress) {
+  const centerX = 185;
+  const centerY = 210;
+  const radius = 103;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = LINE;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius - 35, 0, Math.PI * 2);
+  ctx.setLineDash([4, 7]);
+  ctx.stroke();
   ctx.setLineDash([]);
-  dot(ctx, centerX, 250, MINT, 15, opacity * 0.13);
-  dot(ctx, centerX, 250, MINT, 4.2, opacity);
-}
 
-function routeY(position, lane) {
-  const laneOffset = Math.sin(Math.PI * ease(position, 0, 1)) ** 0.65;
-  return 250 + (lane - 1) * 109 * laneOffset;
-}
+  text(ctx, "PACKETS", centerX, centerY, { color: MINT, mono: true, size: 20, align: "center" });
 
-function drawDetector(ctx, progress, opacity) {
-  if (opacity <= 0) return;
+  for (let index = 0; index < 17; index += 1) {
+    const angle = index * Math.PI * 2 / 17 + progress * 1.8;
+    const orbit = index % 2 === 0 ? radius : radius - 35;
+    dot(ctx, centerX + Math.cos(angle) * orbit, centerY + Math.sin(angle) * orbit,
+      COLORS[index % COLORS.length], index % 3 === 0 ? 5 : 3);
+  }
 
-  COLORS.forEach((color, lane) => {
-    const y = routeY(0.5, lane);
-    ctx.beginPath();
-    for (let step = 0; step <= 42; step += 1) {
-      const t = step / 42;
-      ctx.lineTo(mix(48, 670, t), routeY(t, lane));
-    }
-    stroke(ctx, color, opacity * 0.12, 9);
-    stroke(ctx, color, opacity * 0.72, 1.4);
-
-    const trace = (progress * 3 + lane * 0.25) % 1;
-    for (let index = 0; index < 5; index += 1) {
-      const t = Math.max(0, trace - index * 0.022);
-      dot(ctx, mix(48, 670, t), routeY(t, lane), color, 3.8 - index * 0.5, opacity * (1 - index * 0.17));
-    }
-
-    ctx.fillStyle = "#091b29";
-    ctx.globalAlpha = opacity;
-    ctx.fillRect(323, y - 27, 74, 54);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(323, y - 27, 74, 54);
-    ctx.strokeRect(330, y - 20, 60, 40);
-    ctx.beginPath();
-    ctx.moveTo(345, y);
-    ctx.lineTo(355, y - 9);
-    ctx.lineTo(364, y + 7);
-    ctx.lineTo(376, y - 6);
-    stroke(ctx, color, opacity, 1.8);
+  FLOWS.forEach(({ id, color }, index) => {
+    const y = 108 + index * 101;
+    curve(ctx, [291, centerY], [419, y + 33], color, 1.2);
+    box(ctx, 420, y, 220, 66, LINE);
+    dot(ctx, 446, y + 33, color, 5);
+    text(ctx, id, 464, y + 33, { color, mono: true });
+    const heights = [12, 22, 17, 24, 15, 28, 19];
+    heights.forEach((height, bar) => {
+      const resized = height * (0.86 + 0.2 * Math.sin(bar + index + progress * 7));
+      line(ctx, [[531 + bar * 12, y + 33 - resized / 2], [531 + bar * 12, y + 33 + resized / 2]], color, 2);
+    });
   });
 }
 
-function drawEvidence(ctx, progress, opacity) {
-  if (opacity <= 0) return;
-  for (let row = 0; row < COLORS.length; row += 1) {
-    const color = COLORS[row];
-    const delay = ease(progress, 0.55 + row * 0.065, 0.79 + row * 0.055);
-    const x = mix(211, 123, delay);
-    const y = 122 + row * 78;
-    ctx.globalAlpha = delay * opacity;
-    ctx.fillStyle = "#0a2030";
-    ctx.fillRect(x, y, 469, 56);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x, y, 469, 56);
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, 3, 56);
+function drawDetection(ctx, progress) {
+  LANES.forEach(({ label, model, color }, index) => {
+    const y = 99 + index * 114;
+    curve(ctx, [95, 213], [215, y], color);
+    line(ctx, [[464, y], [513, y]], color, 1.5);
+    box(ctx, 215, y - 33, 249, 66, color);
+    box(ctx, 513, y - 23, 142, 46);
+    dot(ctx, 240, y, color, 5);
+    text(ctx, model, 258, y, { size: 21 });
+    text(ctx, label, 584, y, { color, size: 16, align: "center" });
+    const trace = (progress * 4 + index * 0.27) % 1;
+    dot(ctx, 465 + trace * 48, y, color, 3);
+  });
+  dot(ctx, 88, 213, MINT, 7);
+  text(ctx, "FLOW", 88, 244, { color: MUTED, size: 15, mono: true, align: "center" });
+}
 
-    circle(ctx, x + 38, y + 28, 14);
-    stroke(ctx, color, delay * opacity * 0.55);
-    dot(ctx, x + 38, y + 28, color, 4, delay * opacity);
+function drawEvidence(ctx, progress) {
+  box(ctx, 68, 54, 584, 324);
+  text(ctx, "FLOW ID", 98, 87, { color: MUTED, mono: true, size: 15 });
+  text(ctx, "CAPTURE TIME", 262, 87, { color: MUTED, mono: true, size: 15 });
+  text(ctx, "DETECTOR SIGNAL", 445, 87, { color: MUTED, mono: true, size: 15 });
+  line(ctx, [[88, 109], [632, 109]]);
 
-    ctx.fillStyle = color;
-    for (let bar = 0; bar < 19; bar += 1) {
-      const height = 5 + ((bar * 5 + row * 8) % 13);
-      ctx.globalAlpha = delay * opacity * (0.27 + bar / 44);
-      ctx.fillRect(x + 76 + bar * 11, y + 28 - height / 2, 4, height);
+  FLOWS.forEach(({ id, detail, color }, index) => {
+    const y = 150 + index * 79;
+    const drift = (1 - ease(progress % 1)) * index * 3;
+    if (index === 1) box(ctx, 83, y - 31, 554, 64, "#68ebcb81", "#132f35");
+    text(ctx, id, 98, y + drift, { color, mono: true });
+    text(ctx, `14:03:${["01", "17", "22"][index]}`, 262, y + drift, { color: INK, mono: true, size: 17 });
+    dot(ctx, 450, y + drift, color);
+    text(ctx, detail, 466, y + drift, { color, size: 17 });
+    if (index !== 0 && index !== 1) line(ctx, [[89, y - 40], [631, y - 40]]);
+  });
+}
+
+function drawIncident(ctx, progress) {
+  const left = 78;
+  const center = 360;
+  const right = 506;
+  const rows = [134, 283];
+  rows.forEach((y, index) => {
+    const flow = FLOWS[index + 1];
+    curve(ctx, [207, y], [308, 208], flow.color, 2);
+    box(ctx, left, y - 33, 128, 66, flow.color);
+    text(ctx, flow.id, left + 20, y - 10, { color: flow.color, mono: true });
+    text(ctx, flow.detail, left + 20, y + 12, { color: MUTED, size: 15 });
+  });
+  curve(ctx, [412, 208], [right, 208], PINK, 2);
+
+  ctx.save();
+  ctx.strokeStyle = "#ffb2a556";
+  ctx.beginPath();
+  ctx.arc(center, 208, 58 + Math.sin(progress * Math.PI) * 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  box(ctx, 306, 167, 108, 82, PINK, "#35242c");
+  text(ctx, "EVENT", center, 198, { color: PINK, size: 18, mono: true, align: "center" });
+  text(ctx, "14:03 UTC", center, 225, { size: 13, mono: true, align: "center" });
+  box(ctx, right, 164, 143, 88, PINK);
+  text(ctx, "INCIDENT", right + 72, 196, { color: PINK, size: 17, mono: true, align: "center" });
+  text(ctx, "Review queue", right + 72, 224, { color: MUTED, size: 15, align: "center" });
+}
+
+function drawReplay(ctx, progress, replayWindow) {
+  const selected = REPLAY_WINDOWS[replayWindow];
+  const segment = 139;
+  const left = 83;
+  const baseline = 268;
+  box(ctx, 63, 58, 594, 336);
+  text(ctx, "RECORDED MINUTES", left + 15, 93, { mono: true, color: MUTED, size: 16 });
+  line(ctx, [[left, baseline], [left + segment * REPLAY_WINDOWS.length, baseline]]);
+
+  REPLAY_WINDOWS.forEach(({ minute, flows, signals }, index) => {
+    const x = left + segment * index + 13;
+    const isSelected = index === replayWindow;
+    const barHeight = flows * 19;
+    if (isSelected) box(ctx, x - 5, 118, segment - 15, 207, VIOLET, "#1f2540");
+    ctx.fillStyle = isSelected ? VIOLET : "#6573a0";
+    ctx.fillRect(x + 42, baseline - barHeight, 34, barHeight);
+    for (let marker = 0; marker < signals; marker += 1) {
+      dot(ctx, x + 51 + marker * 14, baseline - barHeight - 15, AMBER, isSelected ? 4.8 : 3.8);
     }
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = delay * opacity * 0.6;
-    ctx.strokeRect(x + 341, y + 16, 95, 24);
-    ctx.fillStyle = color;
-    ctx.fillRect(x + 350, y + 26, 58 - row * 13, 3);
-  }
+    text(ctx, minute, x + 59, 294, { color: isSelected ? VIOLET : MUTED, size: 16, mono: true, align: "center" });
+  });
+
+  const cursorX = left + segment * replayWindow + 72;
+  line(ctx, [[cursorX - 14, 134], [cursorX + 14, 134]], VIOLET, 1.4 + Math.sin(progress * Math.PI) * 0.6);
+  const plural = (value, noun) => `${value} ${noun}${value === 1 ? "" : "s"}`;
+  text(ctx, [plural(selected.flows, "flow"), plural(selected.signals, "signal"), plural(selected.incidents, "incident")].join("  ·  "),
+    WIDTH / 2, 358, { color: INK, size: 19, align: "center" });
 }
 
-function drawPackets(ctx, progress, flows, evidence) {
-  const rotation = 0.34 + progress * 4.5;
+const SCENES = [drawCapture, drawDetection, drawEvidence, drawIncident, drawReplay];
 
-  for (const { lane, sample, angle, height, radius } of PARTICLES) {
-    const depth = Math.sin(angle + rotation) * radius;
-    const orbitX = 356 + Math.cos(angle + rotation) * radius * 206;
-    const orbitY = 249 + height * 142 + depth * 28;
-    const t = (sample / PARTICLES_PER_LANE + progress * 0.33 + lane * 0.07) % 1;
-    const pipeX = mix(48, 670, t);
-    const pipeY = routeY(t, lane);
-    const rowX = 196 + t * 257;
-    const rowY = 150 + lane * 78;
-    const x = mix(mix(orbitX, pipeX, flows), rowX, evidence);
-    const y = mix(mix(orbitY, pipeY, flows), rowY, evidence);
-    const size = mix(1.5, 3.8, (depth + 1) / 2);
-    const opacity = mix(0.36, 0.98, (depth + 1) / 2) * (1 - evidence * 0.65);
-    const color = COLORS[lane];
-
-    if (sample % 4 === 0) dot(ctx, x, y, color, size * 3.1, opacity * 0.16);
-    dot(ctx, x, y, color, size, opacity);
+function drawScene(ctx, progress, replayWindow) {
+  const position = progress * (SCENES.length - 1);
+  const current = Math.floor(position);
+  const next = Math.min(current + 1, SCENES.length - 1);
+  const blend = ease(position - current);
+  drawGrid(ctx, position);
+  ctx.save();
+  ctx.globalAlpha = 1 - blend;
+  SCENES[current](ctx, progress * 2 + 0.15, replayWindow);
+  if (blend > 0) {
+    ctx.globalAlpha = blend;
+    SCENES[next](ctx, progress * 2 + 0.15, replayWindow);
   }
-}
-
-function drawScene(ctx, progress) {
-  const flows = ease(progress, 0.02, 0.49);
-  const evidence = ease(progress, 0.53, 0.99);
-  drawGrid(ctx, progress);
-  drawCapture(ctx, progress, 1 - flows);
-  drawDetector(ctx, progress, flows * (1 - evidence));
-  drawEvidence(ctx, progress, evidence);
-  drawPackets(ctx, progress, flows, evidence);
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 export default function PipelineCanvas({ drawRef }) {
@@ -201,32 +251,38 @@ export default function PipelineCanvas({ drawRef }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     let progress = 0;
+    let replayWindow = 1;
 
-    function draw(next = progress) {
+    function draw(next = progress, selection = replayWindow) {
       progress = next;
+      replayWindow = selection;
       const { width, height } = canvas;
       const scale = Math.min(width / WIDTH, height / HEIGHT);
-      ctx.resetTransform();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, width, height);
       ctx.setTransform(scale, 0, 0, scale, (width - WIDTH * scale) / 2, (height - HEIGHT * scale) / 2);
-      drawScene(ctx, progress);
+      drawScene(ctx, progress, replayWindow);
     }
 
     function resize() {
       const density = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, Math.round(canvas.clientWidth * density));
       const height = Math.max(1, Math.round(canvas.clientHeight * density));
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width;
+      canvas.height = height;
       draw();
     }
 
-    const observer = new ResizeObserver(resize);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
     drawRef.current = draw;
-    observer.observe(canvas);
+    observer?.observe(canvas);
+    if (!observer) window.addEventListener("resize", resize);
     resize();
+    draw();
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      if (!observer) window.removeEventListener("resize", resize);
       drawRef.current = null;
     };
   }, [drawRef]);

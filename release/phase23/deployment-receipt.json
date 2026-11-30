@@ -1,0 +1,622 @@
+{
+  "arm64_parity": {
+    "checks": [
+      "artifact and policy identity",
+      "primary alert count",
+      "common-population model metrics",
+      "shadow comparison",
+      "first replay window digest"
+    ],
+    "eligible_rows": 4096,
+    "first_replay_window_sha256": "8742038d95fc1f1fdb6f2b60c1ecefb402b16d31917d34de4bf23e609636fe2e",
+    "models": 8,
+    "process_architecture": "arm64",
+    "python": "3.13.3",
+    "scope": "In-process HTTP requests through the same extracted source, model files and labeled fixture on native arm64.",
+    "status": "matched"
+  },
+  "benchmark": {
+    "eligible_rows": 702891,
+    "model_ids": [
+      "always_benign",
+      "boosted_trees",
+      "deep_learning",
+      "isolation_forest",
+      "legacy_primary",
+      "linear_regression",
+      "logistic_regression",
+      "random_forest"
+    ],
+    "reference_sha256": "26708fe9cc3543b0b3a58ec2c282f30b6205b7fb567c8497f37dad5ee669d5c2"
+  },
+  "capture": {
+    "analysis_manifest": {
+      "capture": {
+        "filename": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+        "format": "csv",
+        "sha256": "bcc62fb91cc14ce460eedbec53a1eb09d3111de75b6006b7a353384ce3a1192e",
+        "total_flows": 4096
+      },
+      "detector": {
+        "extractor": null,
+        "flow_contract_version": 2,
+        "models": {
+          "binary_classifier": {
+            "feature_count": 80,
+            "feature_schema_sha256": "2e1098cb8765b7c83a6d2134170d275497e82033929a0fd72634b77fd7134016",
+            "filename": "novel_attack_generalizer.joblib",
+            "sha256": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e"
+          },
+          "isolation_forest": {
+            "feature_count": 80,
+            "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+            "filename": "isolation_forest.joblib",
+            "sha256": "1f3bdb499e753e9746274a7109d2a323e214965f71cbd778c310cabb7e3eb477"
+          },
+          "random_forest": {
+            "feature_count": 80,
+            "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+            "filename": "random_forest_v3.joblib",
+            "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+          }
+        },
+        "runtime": {
+          "joblib": "1.6.0",
+          "numpy": "2.5.0",
+          "pandas": "3.1.1",
+          "python": "3.13.3",
+          "scapy": null,
+          "scikit_learn": "1.9.1"
+        },
+        "schema_version": 1,
+        "source_format": "csv",
+        "thresholds": {
+          "binary_classifier": 0.9916187806666924,
+          "isolation_forest_offset": -0.5,
+          "multiport_unique_ports": 54,
+          "source_burst_flows_per_minute": 2085,
+          "target_flood_flows_per_minute": 1000,
+          "target_flood_max_forward_packets": 2,
+          "target_flood_unanswered_share": 0.9
+        }
+      },
+      "lifecycle": {
+        "active": {
+          "feature_count": 80,
+          "feature_schema_sha256": "45cd75ce849b005c854ef8190a1cbe14d0d1a22daa6aa10e05e767ec6a757be6",
+          "filename": "random_forest_v3.joblib",
+          "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+        },
+        "revision": 0,
+        "shadow": null
+      },
+      "policy": {
+        "sha256": "d1e73b7f0e45f17d4f36cad455059a81a2855f79dba8d8fc2b3366af68c1db6f",
+        "version": "netra-detection-policy-v1"
+      },
+      "schema_version": 1,
+      "serving": {
+        "active": null,
+        "primary_decision_source": "legacy",
+        "revision": 1,
+        "shadow": {
+          "bundle_manifest_sha256": "1506b780a69ccec8a7c244d836d6bb0b6c71ea720af5362ffbabb5b44681987f",
+          "candidate_id": "boosted_trees",
+          "comparison": ">",
+          "cutoff": 0.4684037104774665,
+          "feature_contract_version": "netraids-shared-cic-flow-v1",
+          "provenance": {
+            "candidate_receipt_sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196",
+            "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+            "corpus_manifest_sha256": "20cf68fe89c6b5289dbdca33741e0144b3010c4ec4f4617b14af0b34ea58c03a",
+            "evaluation_sha256": "26708fe9cc3543b0b3a58ec2c282f30b6205b7fb567c8497f37dad5ee669d5c2",
+            "implementation_sha256": {
+              "candidate_models.py": "5fe61d705dc299adedbb00a7e42e16032514c57f669b3a0a378d13325a25a6ec",
+              "train_candidates.py": "4ac873af24a59861ece8eb46a30ed386a4ca40938d6cb067b58306124d7b55b0"
+            },
+            "protocol_sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5",
+            "selection_sha256": "517d9242e2554fa95547cda6cfb9696aaae9a76d82e203197bd41817fdb42911",
+            "training_csv_sha256": "213cc357e7d2868c87b7db5247d3018d231755c44f8a2d6a02c5cd39acadce67"
+          },
+          "score_kind": "attack_probability",
+          "sha256": "d439832cfe2a456042ac518409007ce9cbe6854c1a7056cf222161ffb25ac93e"
+        }
+      }
+    },
+    "dataset": "CICIDS2017 publisher-generated Friday afternoon DDoS flows",
+    "export_rows": 4096,
+    "filename": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+    "first_replay_window_sha256": "8742038d95fc1f1fdb6f2b60c1ecefb402b16d31917d34de4bf23e609636fe2e",
+    "flagged_flows": 1544,
+    "label_counts": {
+      "BENIGN": 3072,
+      "DDoS": 1024
+    },
+    "parent_sha256": "1f779b4f0d78f9225554c4de53b5a2c07912b60dcd136ee4c5c1d0d2496b7cc4",
+    "purpose": "Deployment and evidence smoke; this quota slice does not estimate population performance.",
+    "replay_windows": 3,
+    "rows": 4096,
+    "selection": "Read publisher CSV in file order. Keep the first 3,072 BENIGN and 1,024 DDoS rows with valid width, TCP or UDP, and a nonempty timestamp. Preserve row order.",
+    "sha256": "bcc62fb91cc14ce460eedbec53a1eb09d3111de75b6006b7a353384ce3a1192e",
+    "shadow_comparison": {
+      "active_only_alerts": 992,
+      "alert_rows": 553,
+      "compared_rows": 4096,
+      "disagreement_rows": 993,
+      "eligible_rows": 4096,
+      "shadow_only_alerts": 1,
+      "unscored_reasons": {},
+      "unscored_rows": 0
+    },
+    "timed_flows": 4096
+  },
+  "capture_model_comparison": {
+    "models": [
+      {
+        "artifact_sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d",
+        "cutoff": {
+          "comparison": null,
+          "components": [
+            {
+              "comparison": "!=",
+              "id": "random_forest",
+              "rule": "Predicted class differs from BENIGN",
+              "threshold": "BENIGN"
+            },
+            {
+              "comparison": ">",
+              "id": "binary_classifier",
+              "rule": "Attack score > 0.9916187806666924",
+              "threshold": 0.9916187806666924
+            },
+            {
+              "comparison": "<",
+              "id": "isolation_forest",
+              "rule": "Centered anomaly score < 0",
+              "threshold": 0
+            }
+          ],
+          "sha256": "d1e73b7f0e45f17d4f36cad455059a81a2855f79dba8d8fc2b3366af68c1db6f",
+          "source": "deployed_policy",
+          "threshold": null,
+          "version": "netra-detection-policy-v1"
+        },
+        "id": "legacy_primary",
+        "metrics": {
+          "accuracy": 0.8720703125,
+          "accuracy_interval_95": [
+            0.8614916281215901,
+            0.8819517539248823
+          ],
+          "attack_precision": 0.6619170984455959,
+          "attack_recall": 0.998046875,
+          "attack_recall_interval_95": [
+            0.9929067260218678,
+            0.9994642191726459
+          ],
+          "available": true,
+          "balanced_accuracy": 0.9140625,
+          "benign_false_positive_rate": 0.169921875,
+          "benign_false_positive_rate_interval_95": [
+            0.15705528939133145,
+            0.18361293842508078
+          ],
+          "confusion_matrix": [
+            [
+              2550,
+              522
+            ],
+            [
+              2,
+              1022
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "178616b9844dfb5e5199ea653076387ffe2d550ad912c6de559d5c976efac246",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.8497901459037028
+        },
+        "id": "random_forest",
+        "metrics": {
+          "accuracy": 0.881591796875,
+          "accuracy_interval_95": [
+            0.8713379539693884,
+            0.891130553995596
+          ],
+          "attack_precision": 0.9944954128440368,
+          "attack_recall": 0.529296875,
+          "attack_recall_interval_95": [
+            0.49867254567053715,
+            0.559702215811493
+          ],
+          "available": true,
+          "balanced_accuracy": 0.76416015625,
+          "benign_false_positive_rate": 0.0009765625,
+          "benign_false_positive_rate_interval_95": [
+            0.00033217371405533575,
+            0.0028674251444851273
+          ],
+          "confusion_matrix": [
+            [
+              3069,
+              3
+            ],
+            [
+              482,
+              542
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "72bbab797cc480b28f540a55802ea2bffd1ab5bd62aebe0a56f41a09c6f15fd5",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.7748836831747973
+        },
+        "id": "linear_regression",
+        "metrics": {
+          "accuracy": 0.750732421875,
+          "accuracy_interval_95": [
+            0.737253820233612,
+            0.7637411622872063
+          ],
+          "attack_precision": 1.0,
+          "attack_recall": 0.0029296875,
+          "attack_recall_interval_95": [
+            0.000996847501490293,
+            0.008578032686730406
+          ],
+          "available": true,
+          "balanced_accuracy": 0.50146484375,
+          "benign_false_positive_rate": 0.0,
+          "benign_false_positive_rate_interval_95": [
+            0.0,
+            0.0012489131420209726
+          ],
+          "confusion_matrix": [
+            [
+              3072,
+              0
+            ],
+            [
+              1021,
+              3
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "0ba6468df2004a6b2413c9cd05ae8a5502ecbcff0efd07a0cbde1f0325218014",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.7933466418344581
+        },
+        "id": "logistic_regression",
+        "metrics": {
+          "accuracy": 0.75146484375,
+          "accuracy_interval_95": [
+            0.7379985615111245,
+            0.7644598922341947
+          ],
+          "attack_precision": 0.875,
+          "attack_recall": 0.0068359375,
+          "attack_recall_interval_95": [
+            0.0033152092715097235,
+            0.01404297244764834
+          ],
+          "available": true,
+          "balanced_accuracy": 0.5032552083333333,
+          "benign_false_positive_rate": 0.0003255208333333333,
+          "benign_false_positive_rate_interval_95": [
+            5.746473150853432e-05,
+            0.0018416769826856017
+          ],
+          "confusion_matrix": [
+            [
+              3071,
+              1
+            ],
+            [
+              1017,
+              7
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "6fe4edaafc7706c9663f839972f0e2b472c5e04d23b842adcfbff22ce3da5872",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.7704439082675625
+        },
+        "id": "deep_learning",
+        "metrics": {
+          "accuracy": 0.8837890625,
+          "accuracy_interval_95": [
+            0.8736130218885931,
+            0.8932458997498941
+          ],
+          "attack_precision": 0.9981818181818182,
+          "attack_recall": 0.5361328125,
+          "attack_recall_interval_95": [
+            0.5055102349785903,
+            0.5664853041825803
+          ],
+          "available": true,
+          "balanced_accuracy": 0.7679036458333333,
+          "benign_false_positive_rate": 0.0003255208333333333,
+          "benign_false_positive_rate_interval_95": [
+            5.746473150853432e-05,
+            0.0018416769826856017
+          ],
+          "confusion_matrix": [
+            [
+              3071,
+              1
+            ],
+            [
+              475,
+              549
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "108056317d068da58bea1682f49c1d5539c01541a8c684eb03676768a02c423f",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.29093462218673616
+        },
+        "id": "isolation_forest",
+        "metrics": {
+          "accuracy": 0.749755859375,
+          "accuracy_interval_95": [
+            0.7362609106104853,
+            0.7627827769443318
+          ],
+          "attack_precision": 0.0,
+          "attack_recall": 0.0,
+          "attack_recall_interval_95": [
+            0.0,
+            0.0037374040400176777
+          ],
+          "available": true,
+          "balanced_accuracy": 0.4998372395833333,
+          "benign_false_positive_rate": 0.0003255208333333333,
+          "benign_false_positive_rate_interval_95": [
+            5.746473150853432e-05,
+            0.0018416769826856017
+          ],
+          "confusion_matrix": [
+            [
+              3071,
+              1
+            ],
+            [
+              1024,
+              0
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "d439832cfe2a456042ac518409007ce9cbe6854c1a7056cf222161ffb25ac93e",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.4684037104774665
+        },
+        "id": "boosted_trees",
+        "metrics": {
+          "accuracy": 0.884521484375,
+          "accuracy_interval_95": [
+            0.8743716252251426,
+            0.8939507676378456
+          ],
+          "attack_precision": 0.9981916817359855,
+          "attack_recall": 0.5390625,
+          "attack_recall_interval_95": [
+            0.5084424285417667,
+            0.5693905867676069
+          ],
+          "available": true,
+          "balanced_accuracy": 0.7693684895833333,
+          "benign_false_positive_rate": 0.0003255208333333333,
+          "benign_false_positive_rate_interval_95": [
+            5.746473150853432e-05,
+            0.0018416769826856017
+          ],
+          "confusion_matrix": [
+            [
+              3071,
+              1
+            ],
+            [
+              472,
+              552
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      },
+      {
+        "artifact_sha256": "e57a59733a43e8ba536f0f70d2a75c503f17ae6aaef54cd3119228a49cc6dd61",
+        "cutoff": {
+          "comparison": ">",
+          "source": "phase18_calibration",
+          "threshold": 0.0
+        },
+        "id": "always_benign",
+        "metrics": {
+          "accuracy": 0.75,
+          "accuracy_interval_95": [
+            0.7365091295956014,
+            0.763022381700716
+          ],
+          "attack_precision": null,
+          "attack_recall": 0.0,
+          "attack_recall_interval_95": [
+            0.0,
+            0.0037374040400176777
+          ],
+          "available": true,
+          "balanced_accuracy": 0.5,
+          "benign_false_positive_rate": 0.0,
+          "benign_false_positive_rate_interval_95": [
+            0.0,
+            0.0012489131420209726
+          ],
+          "confusion_matrix": [
+            [
+              3072,
+              0
+            ],
+            [
+              1024,
+              0
+            ]
+          ],
+          "evaluated_rows": 4096
+        },
+        "status": "scored"
+      }
+    ],
+    "population": {
+      "analysis_id": "6634aaaa-2cb8-41a2-81b6-f6537cefd186",
+      "attack_rows": 1024,
+      "benign_rows": 3072,
+      "eligible_rows": 4096,
+      "exclusions": {},
+      "feature_contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+      "format": "csv",
+      "id": "bcc62fb91cc14ce460eedbec53a1eb09d3111de75b6006b7a353384ce3a1192e",
+      "label": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+      "labeled_rows": 4096,
+      "recording_groups": [],
+      "sha256": "bcc62fb91cc14ce460eedbec53a1eb09d3111de75b6006b7a353384ce3a1192e",
+      "split": "uploaded_capture",
+      "total_rows": 4096
+    }
+  },
+  "checks": {
+    "capture_model_comparison_common_labeled_population": "pass",
+    "deterministic_replay_and_export": "pass",
+    "frozen_development_benchmark_provenance": "pass",
+    "frozen_model_file_hashes": "pass",
+    "isolated_x86_64_runtime": "pass",
+    "liveness_and_detector_health": "pass",
+    "managed_labeled_upload_and_analysis_model_fingerprints": "pass",
+    "operator_control_and_promotion_gate": "pass",
+    "readiness": {
+      "analysis_worker": true,
+      "detector": true,
+      "frontend": true,
+      "results_storage": true
+    },
+    "served_frontend_asset_hashes": "pass"
+  },
+  "environment": {
+    "backend_install": "Clean Intel CPython virtual environment with requirements-runtime.txt, binary wheels, and pip check.",
+    "classification": "Clean macOS x86_64 process environment under Rosetta on the same Apple silicon host",
+    "host_machine_architecture": "arm64",
+    "host_os_build": "25F71",
+    "host_os_version": "26.5",
+    "node_build_process_architecture": "x64",
+    "node_version": "22.15.1",
+    "npm_install": "Clean Intel npm ci from the exact frozen lock using an isolated cache.",
+    "packages": {
+      "fastapi": "0.162.0",
+      "joblib": "1.6.0",
+      "numpy": "2.5.0",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "uvicorn": "0.54.0"
+    },
+    "process_translated": true,
+    "python_executable_sha256": "f5d584368bd127649722baa482517054d3c941ea5fbd29a669a8c5323dd21be5",
+    "python_implementation": "CPython",
+    "python_process_architecture": "x86_64",
+    "python_version": "3.13.3",
+    "separate_python_site_packages": true
+  },
+  "frozen_model_files": {
+    "capture_model_comparison_v1.joblib": "dfc7af701539f0ae586e4f42908819feb09e78f055d6bb210f93de1a0a2782e9",
+    "isolation_forest.joblib": "1f3bdb499e753e9746274a7109d2a323e214965f71cbd778c310cabb7e3eb477",
+    "novel_attack_generalizer.joblib": "d7c319c664058f9fe5296ab16b1808ada4f9c5020bbf6b99f95af2a6ccdee59e",
+    "random_forest.joblib": "67be177500138754e9432f0775d58f1b4a3a781629bad41ce8f6cdb99dc5eddd",
+    "random_forest_v2.joblib": "4940c3c50cd8b7060e563164b268247ec87e88470f603803572595ffb046d5a3",
+    "random_forest_v3.joblib": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d"
+  },
+  "observed_at_utc": "2026-11-30T09:22:29.020311+00:00",
+  "schema": "netraids-phase23-second-environment-receipt-v1",
+  "secondary_browser_client": {
+    "browser": "Chrome 158.0.8127.38",
+    "checks_passed": [
+      "Dashboard connects to the detector and names upload controls in Chrome\u2019s accessibility tree",
+      "Story anchors, five chapters, example replay and workspace actions support keyboard navigation and focus",
+      "Fine-pointer reticle restores the native cursor for text, keyboard input and forced colors",
+      "Visible radar frames animate and remain still offscreen or with reduced motion",
+      "Keyboard activation runs a real capture and renders its findings",
+      "Incident grouping and the exact linked flow are available through keyboard-accessible evidence",
+      "Replay keyboard seeking and playback show the same synchronized UTC evidence",
+      "Real touch, viewport fit and a live reduced-to-normal motion switch work in the compact story",
+      "Reduced motion and a 390 px viewport keep the workspace usable"
+    ],
+    "client_node_architecture": "arm64",
+    "harness": "node scripts/browser_smoke.mjs --url <loopback-url> --capture <labeled-csv> --phase22",
+    "log_sha256": "f2b8c34538e7d95ec4e5d862842d63a693c995d7aa9bbe9e69cdae52f9ca8135",
+    "viewport_checks": [
+      "desktop",
+      "390 px compact touch",
+      "short viewport"
+    ]
+  },
+  "served_frontend_sha256": {
+    "assets/ThroughputChart-DIqgTYXI.js": "c96453373dab895b273d4427d1d9920c11782a99145789db090e683df5f17370",
+    "assets/index-BMnLHDOi.js": "ddc97c864b080bde888fd4ee9c21c18c9e7ce900c18302f5548497d57a1b36e9",
+    "assets/index-teyIXUAF.css": "13f1b83dfc81c1bca537aaa010d47b24b4bcd63ca5718deb80445a35eafeef22",
+    "benchmarks/cicids2017-model-comparison-v1.reference.json": "4058f181243528e6c5a583962a8e50d139615543c2d473d14b632a14e1cc4d8f",
+    "favicon.svg": "cacda13f6f37f36ae7acdf553d728e0cba983ed8e11e1ddb6e5c3f5b79c184f0",
+    "icons.svg": "b45fa506195cfcdef406ba9f0c77b36ddc1a7c224040926ec70abc2fdea7b93a",
+    "index.html": "646bc112badec9a4aa69a6958f3bcb06d60a0c73b3e6ddc6b4e9cd2708ff423a"
+  },
+  "serving": {
+    "active_candidate": null,
+    "promotion_eligible": false,
+    "qualification_reason": "Phase 18 nominated no candidate. Phase 19 independent confirmation remains pending.",
+    "research_shadow_sha256": "d439832cfe2a456042ac518409007ce9cbe6854c1a7056cf222161ffb25ac93e",
+    "revision": 1
+  },
+  "source": {
+    "archive_sha256": "7bc54511a9f233aa8c71a1559dc8b182fbe009aff0a3592c570aec3e29e7833f",
+    "model_archive_sha256": "b29a12ee963074bb78f59628751d7c1f46f055151f6650383980f6256efb1e24",
+    "npm_lock_sha256": "870de78397a113872b4fedaf5f7a781a78afd6cee70bfefc224653243ef12470",
+    "python_benchmark_requirements_sha256": "aca2fbc6be92eccce162957935b3da7e3338b5e0b1f0b85144e5dc548153c354",
+    "python_runtime_requirements_sha256": "fb83ba4ce25c53c91a788c5a65dd4b63d85cce1916adc501508fe746ab67db03",
+    "release_manifest_sha256": "34cb9e3a39273ac2773b4861f9619e0be1d8915c277d9dd73270c1601cf618cb",
+    "source_tree_sha256": "50bf26cbcd2e35207c0702a6928fe021fe68ec76e0ab8e7d5a4589097d0bb2ad"
+  }
+}

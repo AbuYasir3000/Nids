@@ -907,6 +907,10 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   margin-bottom: 28px;
 }
 
+@media (min-width: 1081px) {
+  .kpi-grid.has-primary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 .kpi-card {
   --k-tone: var(--accent);
   position: relative;

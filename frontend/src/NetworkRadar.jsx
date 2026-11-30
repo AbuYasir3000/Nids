@@ -6,6 +6,7 @@ const RADIUS = 147;
 const TURN = 2 * Math.PI;
 const SWEEP_ARC = 1.1;
 const INTRO_MS = 4600;
+const LOCK_MS = 960;
 const MINT = "128, 249, 220";
 const BLUE = "137, 202, 255";
 const AMBER = "250, 203, 129";
@@ -118,12 +119,12 @@ function drawSweep(ctx, angle, scanning) {
   ctx.stroke();
 }
 
-function drawRoutes(ctx, elapsed, moving) {
+function drawRoutes(ctx, elapsed, moving, focus) {
   ROUTES.forEach(({ start, control, end, color }, index) => {
     ctx.beginPath();
     ctx.moveTo(...start);
     ctx.quadraticCurveTo(...control, ...end);
-    ctx.strokeStyle = rgba(color, 0.29);
+    ctx.strokeStyle = rgba(color, 0.29 - focus * 0.17);
     ctx.lineWidth = 0.8;
     ctx.stroke();
 
@@ -136,7 +137,7 @@ function drawRoutes(ctx, elapsed, moving) {
       const x = inverse ** 2 * start[0] + 2 * inverse * progress * control[0] + progress ** 2 * end[0];
       const y = inverse ** 2 * start[1] + 2 * inverse * progress * control[1] + progress ** 2 * end[1];
       circle(ctx, x, y, 1.65 - step * 0.3);
-      ctx.fillStyle = rgba(color, (0.74 - step * 0.17) * Math.sin(Math.PI * progress));
+      ctx.fillStyle = rgba(color, (0.74 - step * 0.17) * Math.sin(Math.PI * progress) * (1 - focus * 0.65));
       ctx.fill();
     }
   });
@@ -163,7 +164,43 @@ function drawNodes(ctx, angle, moving) {
   });
 }
 
-export default function NetworkRadar({ scanning = false }) {
+function drawCaptureRelay(ctx, progress, lock, elapsed, moving) {
+  const strength = Math.max(progress, lock);
+  if (strength === 0) return;
+
+  const width = 31 - progress * 17;
+  const outlet = CENTER + 130;
+  const head = CENTER + 19;
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = rgba(MINT, 0.6 * strength);
+  ctx.beginPath();
+  ctx.moveTo(CENTER - width, head);
+  ctx.quadraticCurveTo(CENTER - width, CENTER + 67, CENTER, CENTER + 88);
+  ctx.quadraticCurveTo(CENTER + width, CENTER + 67, CENTER + width, head);
+  ctx.moveTo(CENTER, CENTER + 88);
+  ctx.lineTo(CENTER, outlet);
+  ctx.stroke();
+
+  for (let index = 0; index < 3; index += 1) {
+    const route = moving ? (elapsed / 330 + (index + 1) / 4) % 1 : (index + 1) / 4;
+    const y = CENTER + 88 + (outlet - CENTER - 88) * route;
+    circle(ctx, CENTER, y, 2.45 - index * 0.32);
+    ctx.fillStyle = rgba(MINT, (0.83 - index * 0.17) * strength);
+    ctx.fill();
+  }
+
+  const gateWidth = 5 + lock * 8;
+  circle(ctx, CENTER, outlet, gateWidth);
+  ctx.strokeStyle = rgba(MINT, 0.88 * strength);
+  ctx.stroke();
+  if (lock > 0) {
+    circle(ctx, CENTER, CENTER, 14 + (1 - lock) * 32);
+    ctx.strokeStyle = rgba(MINT, 0.75 * lock);
+    ctx.stroke();
+  }
+}
+
+export default function NetworkRadar({ scanning = false, captureId }) {
   const canvasRef = useRef(null);
   const radarRef = useRef(null);
 
@@ -171,6 +208,7 @@ export default function NetworkRadar({ scanning = false }) {
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const hero = canvas.closest(".hero-header-card") ?? canvas;
 
     const grid = makeGrid();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -181,42 +219,72 @@ export default function NetworkRadar({ scanning = false }) {
     let angle = -Math.PI / 4;
     let onScreen = false;
     let isScanning = false;
+    let scrollDirty = false;
+    let handoff = 0;
+    let lockUntil = 0;
+    let observedCapture;
+    let captureReady = false;
 
-    function draw(moving) {
+    function draw(moving, time = performance.now()) {
       if (!canvas.width || !canvas.height) return;
       ctx.setTransform(canvas.width / SIZE, 0, 0, canvas.height / SIZE, 0, 0);
       ctx.clearRect(0, 0, SIZE, SIZE);
       drawGrid(ctx, grid);
-      drawSweep(ctx, angle, isScanning);
-      drawRoutes(ctx, elapsed, moving);
-      drawNodes(ctx, angle, moving);
+      const beamAngle = angle + (Math.PI / 2 - angle) * handoff;
+      const lock = reduceMotion.matches ? 0 : Math.max(0, (lockUntil - time) / LOCK_MS);
+      drawSweep(ctx, beamAngle, isScanning);
+      drawRoutes(ctx, elapsed, moving, handoff);
+      drawNodes(ctx, beamAngle, moving);
+      drawCaptureRelay(ctx, handoff, lock, elapsed, moving);
     }
 
-    function isMoving() {
-      return onScreen && !document.hidden && !reduceMotion.matches && (intro < INTRO_MS || isScanning);
+    function canAnimate() {
+      return onScreen && !document.hidden && !reduceMotion.matches;
+    }
+
+    function isMoving(time) {
+      return canAnimate() && (intro < INTRO_MS || isScanning || time < lockUntil);
     }
 
     function tick(timestamp) {
       frame = null;
-      if (!isMoving()) return;
-      const delta = lastFrame === null ? 0 : Math.min(timestamp - lastFrame, 50);
-      lastFrame = timestamp;
-      intro = Math.min(INTRO_MS, intro + delta);
-      elapsed += delta * (isScanning ? 1.25 : 1);
-      angle = (angle + delta * TURN / (isScanning ? 3350 : INTRO_MS)) % TURN;
-      draw(isMoving());
-      if (isMoving()) frame = window.requestAnimationFrame(tick);
+      if (!canAnimate()) return;
+      if (scrollDirty) {
+        scrollDirty = false;
+        const bounds = hero.getBoundingClientRect();
+        const progress = Math.max(0, Math.min(1, -bounds.top / Math.max(1, bounds.height * 0.74)));
+        handoff = progress * progress * (3 - 2 * progress);
+      }
+      const moving = isMoving(timestamp);
+      if (moving) {
+        const delta = lastFrame === null ? 0 : Math.min(timestamp - lastFrame, 50);
+        lastFrame = timestamp;
+        intro = Math.min(INTRO_MS, intro + delta);
+        elapsed += delta * (isScanning ? 1.25 : 1);
+        angle = (angle + delta * TURN / (isScanning ? 3350 : INTRO_MS)) % TURN;
+      } else {
+        lastFrame = null;
+      }
+      draw(moving, timestamp);
+      if (moving) frame = window.requestAnimationFrame(tick);
+    }
+
+    function scheduleScroll() {
+      if (!canAnimate()) return;
+      scrollDirty = true;
+      if (frame === null) frame = window.requestAnimationFrame(tick);
     }
 
     function syncMotion() {
-      if (reduceMotion.matches) intro = INTRO_MS;
-      if (isMoving()) {
-        if (frame === null) {
-          lastFrame = null;
-          frame = window.requestAnimationFrame(tick);
-        }
+      if (reduceMotion.matches) {
+        intro = INTRO_MS;
+        handoff = 0;
+      }
+      if (canAnimate()) {
+        scheduleScroll();
         return;
       }
+      lastFrame = null;
       if (frame !== null) {
         window.cancelAnimationFrame(frame);
         frame = null;
@@ -232,7 +300,7 @@ export default function NetworkRadar({ scanning = false }) {
       const pixelHeight = Math.round(height * density);
       if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
       if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-      draw(isMoving());
+      if (onScreen) syncMotion();
     }
 
     const resizeObserver = new ResizeObserver(resize);
@@ -240,7 +308,10 @@ export default function NetworkRadar({ scanning = false }) {
       onScreen = entry.isIntersecting;
       syncMotion();
     });
-    radarRef.current = (active) => {
+    radarRef.current = (active, id) => {
+      if (captureReady && id && id !== observedCapture && canAnimate()) lockUntil = performance.now() + LOCK_MS;
+      observedCapture = id;
+      captureReady = true;
       isScanning = active;
       syncMotion();
     };
@@ -248,6 +319,7 @@ export default function NetworkRadar({ scanning = false }) {
     resizeObserver.observe(canvas);
     intersection.observe(canvas);
     window.addEventListener("resize", resize);
+    window.addEventListener("scroll", scheduleScroll, { passive: true });
     document.addEventListener("visibilitychange", syncMotion);
     reduceMotion.addEventListener("change", syncMotion);
     resize();
@@ -258,14 +330,15 @@ export default function NetworkRadar({ scanning = false }) {
       resizeObserver.disconnect();
       intersection.disconnect();
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", scheduleScroll);
       document.removeEventListener("visibilitychange", syncMotion);
       reduceMotion.removeEventListener("change", syncMotion);
     };
   }, []);
 
   useEffect(() => {
-    radarRef.current?.(scanning);
-  }, [scanning]);
+    radarRef.current?.(scanning, captureId);
+  }, [scanning, captureId]);
 
   return <canvas ref={canvasRef} className="radar-canvas" aria-hidden="true" />;
 }

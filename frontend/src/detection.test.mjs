@@ -39,3 +39,28 @@ test("flow filters distinguish known classes and the binary classifier", () => {
   assert.equal(matchesSignal({}, "known"), false);
   assert.equal(matchesSignal({ predicted_class: "PortScan" }, "known"), true);
 });
+
+test("the qualified primary controls the capture verdict and exposes scoring coverage", () => {
+  const capture = {
+    class_counts: { BENIGN: 2, PortScan: 1 },
+    model_generalized_attack_count: 1,
+    anomaly_count: 1,
+    flagged_flow_count: 0,
+    model_serving: { primary_decision_source: "qualified_candidate", primary: { eligible_rows: 3, unscored_rows: 0, alert_rows: 0 } },
+  };
+  const complete = summarizeDetection(capture);
+  assert.equal(complete.verdict.title, "No primary alerts reported");
+  assert.deepEqual(complete.primary, { alerts: 0, eligible: 3, unscored: 0 });
+  assert.equal(complete.known, 1);
+  assert.match(summarizeDetection({ ...capture, source_burst_flow_count: 1 }).verdict.title, /Behavioral signals/);
+
+  const partial = { ...capture, model_serving: { ...capture.model_serving, primary: { eligible_rows: 2, unscored_rows: 1, alert_rows: 0 } } };
+  assert.match(summarizeDetection(partial).verdict.title, /coverage is incomplete/);
+  partial.model_serving.primary.alert_rows = 1;
+  assert.match(summarizeDetection(partial).verdict.title, /Primary detector flagged/);
+});
+
+test("the primary signal filter selects only explicit alerts", () => {
+  const observed = [true, false, null, undefined];
+  assert.deepEqual(observed.map((value) => matchesSignal({ is_primary_model_alert: value }, "primary")), [true, false, false, false]);
+});

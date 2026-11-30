@@ -1,0 +1,872 @@
+{
+  "calibration": {
+    "false_alert_budget": {
+      "denominator": 1000,
+      "numerator": 1
+    },
+    "minimum_attack_recall": 0.1,
+    "receipt": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 456311,
+          "Infiltration": 36,
+          "Web Brute Force": 1507,
+          "Web SQL Injection": 21,
+          "Web XSS": 652
+        }
+      },
+      "filename": "calibration.csv",
+      "rows": 458527,
+      "sha256": "b4676e25af986b7b031b39481b54e6332baae4f2eb8a05332cd64192562334bf",
+      "size_bytes": 99735849
+    },
+    "recording_group": "cic-ids2017/2017-07-06"
+  },
+  "candidate_receipt_sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196",
+  "corpus_manifest_sha256": "20cf68fe89c6b5289dbdca33741e0144b3010c4ec4f4617b14af0b34ea58c03a",
+  "holdouts": {
+    "development_partition": "development_test",
+    "development_recording_groups": [
+      "cic-ids2017/2017-07-07"
+    ],
+    "development_scope": "Capture-separated diagnostic on previously studied recordings. The new candidates remained unscored here at registration.",
+    "external_admission": "Before scoring, qualify shared feature semantics, source fingerprints, original capture boundaries, label eligibility, and independence. If support is inadequate, record descriptive results or an inconclusive outcome.",
+    "locked_rules": "Apply each saved cutoff unchanged to every eligible row. Keep the same denominator for all candidates. Report failed coverage rather than dropping rows for one candidate.",
+    "primary_external_candidate": "trust-lab-v0",
+    "sealed_recording_families": [
+      "ctu-13",
+      "keio-hikari-2021",
+      "upct-trust-lab"
+    ]
+  },
+  "nominee": null,
+  "protocol_sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5",
+  "protocol_version": "netraids-evaluation-protocol-v1",
+  "ranking": [
+    "isolation_forest",
+    "deep_learning",
+    "boosted_trees",
+    "random_forest",
+    "linear_regression",
+    "logistic_regression"
+  ],
+  "registered_at": "2026-11-26T17:57:34+05:30",
+  "results": {
+    "always_benign": {
+      "artifact_bytes": 1117,
+      "artifact_sha256": "e57a59733a43e8ba536f0f70d2a75c503f17ae6aaef54cd3119228a49cc6dd61",
+      "candidate_id": "always_benign",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.0,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 456311,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.0
+      },
+      "metrics": {
+        "accuracy": 0.9951671330150678,
+        "accuracy_interval_95": [
+          0.9949622108572521,
+          0.995363758395529
+        ],
+        "attack_f1": 0.0,
+        "attack_precision": null,
+        "attack_recall": 0.0,
+        "attack_recall_interval_95": [
+          0.0,
+          0.0017305104404775494
+        ],
+        "available": true,
+        "average_precision": 0.004832866984932185,
+        "balanced_accuracy": 0.5,
+        "benign_false_positive_rate": 0.0,
+        "benign_false_positive_rate_interval_95": [
+          0.0,
+          8.418439357381258e-06
+        ],
+        "confusion_matrix": [
+          [
+            456311,
+            0
+          ],
+          [
+            2216,
+            0
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.5,
+        "score_quantiles": {
+          "maximum": 0.0,
+          "median": 0.0,
+          "minimum": 0.0,
+          "p95": 0.0,
+          "p99": 0.0
+        },
+        "score_sha256": "e6d77e97d708a2e0e332664faada904052f76919619e297502f1640e7110f314",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.00044450000859797,
+        "fit_seconds": 0.011747583048418164,
+        "process_peak_rss_bytes_through_candidate": 1067859968
+      },
+      "score_kind": "constant_zero"
+    },
+    "boosted_trees": {
+      "artifact_bytes": 57959,
+      "artifact_sha256": "d439832cfe2a456042ac518409007ce9cbe6854c1a7056cf222161ffb25ac93e",
+      "candidate_id": "boosted_trees",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0009025270758122744,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0009927439838180539,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.0009025270758122744,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 6,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.4684037104774665
+      },
+      "metrics": {
+        "accuracy": 0.9941835486241813,
+        "accuracy_interval_95": [
+          0.9939592664447282,
+          0.9943995505067372
+        ],
+        "attack_f1": 0.001497566454511419,
+        "attack_precision": 0.004395604395604396,
+        "attack_recall": 0.0009025270758122744,
+        "attack_recall_interval_95": [
+          0.00024754037893066753,
+          0.0032849005481164167
+        ],
+        "available": true,
+        "average_precision": 0.009609801706034737,
+        "balanced_accuracy": 0.4999548915459971,
+        "benign_false_positive_rate": 0.0009927439838180539,
+        "benign_false_positive_rate_interval_95": [
+          0.0009054751486702731,
+          0.0010884145436131656
+        ],
+        "confusion_matrix": [
+          [
+            455858,
+            453
+          ],
+          [
+            2214,
+            2
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.5998147281977164,
+        "score_quantiles": {
+          "maximum": 0.9925653840667763,
+          "median": 0.032032230083115364,
+          "minimum": 0.004063658986096229,
+          "p95": 0.3027523545723684,
+          "p99": 0.3055536160217229
+        },
+        "score_sha256": "6afadb9352bb325ca41a11120e6682986b20ac962293c50cc6c89f6993fc2176",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.6388435829430819,
+        "fit_seconds": 2.2578242088202387,
+        "process_peak_rss_bytes_through_candidate": 1067859968
+      },
+      "score_kind": "attack_probability"
+    },
+    "deep_learning": {
+      "artifact_bytes": 31118,
+      "artifact_sha256": "6fe4edaafc7706c9663f839972f0e2b472c5e04d23b842adcfbff22ce3da5872",
+      "candidate_id": "deep_learning",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0013537906137184115,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0009993184472870476,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.0013537906137184115,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 1,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.7704439082675625
+      },
+      "metrics": {
+        "accuracy": 0.9941791868308737,
+        "accuracy_interval_95": [
+          0.9939548226732854,
+          0.9943952707646488
+        ],
+        "attack_f1": 0.0022429906542056075,
+        "attack_precision": 0.006535947712418301,
+        "attack_recall": 0.0013537906137184115,
+        "attack_recall_interval_95": [
+          0.0004605154148652915,
+          0.00397289075546656
+        ],
+        "available": true,
+        "average_precision": 0.007404129067914797,
+        "balanced_accuracy": 0.5001772360832156,
+        "benign_false_positive_rate": 0.0009993184472870476,
+        "benign_false_positive_rate_interval_95": [
+          0.0009117481174158053,
+          0.001095290391112177
+        ],
+        "confusion_matrix": [
+          [
+            455855,
+            456
+          ],
+          [
+            2213,
+            3
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.6681488871035428,
+        "score_quantiles": {
+          "maximum": 0.9951308548591672,
+          "median": 0.01913626233342631,
+          "minimum": 1.9084953336127964e-09,
+          "p95": 0.4762011682212402,
+          "p99": 0.5801340011969197
+        },
+        "score_sha256": "773718220cb53ba2113ed960e080e902d73e028c86d1119038c79ccd0b26f285",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.07689870917238295,
+        "fit_seconds": 4.543978417059407,
+        "process_peak_rss_bytes_through_candidate": 1045561344
+      },
+      "score_kind": "attack_probability"
+    },
+    "isolation_forest": {
+      "artifact_bytes": 347319,
+      "artifact_sha256": "108056317d068da58bea1682f49c1d5539c01541a8c684eb03676768a02c423f",
+      "candidate_id": "isolation_forest",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.004512635379061372,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0009335738125971103,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.004512635379061372,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 32,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.29093462218673616
+      },
+      "metrics": {
+        "accuracy": 0.9942598800070661,
+        "accuracy_interval_95": [
+          0.9940370375415328,
+          0.994474440896731
+        ],
+        "attack_f1": 0.007541478129713424,
+        "attack_precision": 0.022935779816513763,
+        "attack_recall": 0.004512635379061372,
+        "attack_recall_interval_95": [
+          0.0024530390174251075,
+          0.008287123855900117
+        ],
+        "available": true,
+        "average_precision": 0.004580617456561149,
+        "balanced_accuracy": 0.5017895307832322,
+        "benign_false_positive_rate": 0.0009335738125971103,
+        "benign_false_positive_rate_interval_95": [
+          0.000849064695751225,
+          0.001026485650331323
+        ],
+        "confusion_matrix": [
+          [
+            455885,
+            426
+          ],
+          [
+            2206,
+            10
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.3756641083314299,
+        "score_quantiles": {
+          "maximum": 0.38865016632713856,
+          "median": -0.1487201782838652,
+          "minimum": -0.1913664055157473,
+          "p95": 0.1359679130809749,
+          "p99": 0.21709634431806646
+        },
+        "score_sha256": "1a8e82c2ca9f7a2b61b1fa8240d382480c3f06640c3014f45027e7005bee1091",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.4245237910654396,
+        "fit_seconds": 0.5456623339559883,
+        "process_peak_rss_bytes_through_candidate": 800751616
+      },
+      "score_kind": "negative_isolation_forest_decision_function"
+    },
+    "linear_regression": {
+      "artifact_bytes": 2197,
+      "artifact_sha256": "72bbab797cc480b28f540a55802ea2bffd1ab5bd62aebe0a56f41a09c6f15fd5",
+      "candidate_id": "linear_regression",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0009993184472870476,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.0,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 1,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.7748836831747973
+      },
+      "metrics": {
+        "accuracy": 0.9941726441409121,
+        "accuracy_interval_95": [
+          0.9939481570747144,
+          0.9943888510929227
+        ],
+        "attack_f1": 0.0,
+        "attack_precision": 0.0,
+        "attack_recall": 0.0,
+        "attack_recall_interval_95": [
+          0.0,
+          0.0017305104404775494
+        ],
+        "available": true,
+        "average_precision": 0.008171476333560551,
+        "balanced_accuracy": 0.49950034077635647,
+        "benign_false_positive_rate": 0.0009993184472870476,
+        "benign_false_positive_rate_interval_95": [
+          0.0009117481174158053,
+          0.001095290391112177
+        ],
+        "confusion_matrix": [
+          [
+            455855,
+            456
+          ],
+          [
+            2216,
+            0
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.681006723935597,
+        "score_quantiles": {
+          "maximum": 0.9276190601975284,
+          "median": 0.11401927010246761,
+          "minimum": -2.7021450500765187,
+          "p95": 0.2856728304086971,
+          "p99": 0.5906753494896704
+        },
+        "score_sha256": "840dcdd935c0f2ac294f8c71e7b5bdb5dbfe4a2ac4812cc471d91909f0d031a6",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.025598166044801474,
+        "fit_seconds": 0.5101462500169873,
+        "process_peak_rss_bytes_through_candidate": 866172928
+      },
+      "score_kind": "least_squares_score"
+    },
+    "logistic_regression": {
+      "artifact_bytes": 2294,
+      "artifact_sha256": "0ba6468df2004a6b2413c9cd05ae8a5502ecbcff0efd07a0cbde1f0325218014",
+      "candidate_id": "logistic_regression",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0009993184472870476,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.0,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 1,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.7933466418344581
+      },
+      "metrics": {
+        "accuracy": 0.9941726441409121,
+        "accuracy_interval_95": [
+          0.9939481570747144,
+          0.9943888510929227
+        ],
+        "attack_f1": 0.0,
+        "attack_precision": 0.0,
+        "attack_recall": 0.0,
+        "attack_recall_interval_95": [
+          0.0,
+          0.0017305104404775494
+        ],
+        "available": true,
+        "average_precision": 0.004553895657883101,
+        "balanced_accuracy": 0.49950034077635647,
+        "benign_false_positive_rate": 0.0009993184472870476,
+        "benign_false_positive_rate_interval_95": [
+          0.0009117481174158053,
+          0.001095290391112177
+        ],
+        "confusion_matrix": [
+          [
+            455855,
+            456
+          ],
+          [
+            2216,
+            0
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.49656278188951614,
+        "score_quantiles": {
+          "maximum": 0.9475224538133487,
+          "median": 0.08198271529566771,
+          "minimum": 4.216671297216052e-09,
+          "p95": 0.25140465218251984,
+          "p99": 0.5335528516606395
+        },
+        "score_sha256": "a69f65faf9638ac8c61dde5b158542575893430d5009b9dd0a6a3712b9301308",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.029640999855473638,
+        "fit_seconds": 0.9342450841795653,
+        "process_peak_rss_bytes_through_candidate": 866402304
+      },
+      "score_kind": "attack_probability"
+    },
+    "random_forest": {
+      "artifact_bytes": 2294181,
+      "artifact_sha256": "178616b9844dfb5e5199ea653076387ffe2d550ad912c6de559d5c976efac246",
+      "candidate_id": "random_forest",
+      "capture_uncertainty": {
+        "baseline": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "candidate": {
+          "attack_recall": {
+            "available": false,
+            "estimate": 0.0,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          },
+          "benign_false_alert_rate": {
+            "available": false,
+            "estimate": 0.0009511057151810936,
+            "interval": null,
+            "reason": "too_few_capture_groups",
+            "valid_draws": 0
+          }
+        },
+        "draws": 10000,
+        "groups": {
+          "attack_bearing": 1,
+          "benign_bearing": 1,
+          "scored": 1,
+          "total": 1
+        },
+        "method": "paired_capture_group_percentile_bootstrap",
+        "paired_attack_recall_gain": {
+          "available": false,
+          "estimate": 0.0,
+          "interval": null,
+          "reason": "too_few_capture_groups",
+          "valid_draws": 0
+        },
+        "quantiles": [
+          0.025,
+          0.975
+        ],
+        "seed": 409
+      },
+      "cutoff": {
+        "boundary_benign_ties": 97,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.8497901459037028
+      },
+      "metrics": {
+        "accuracy": 0.9942206238672968,
+        "accuracy_interval_95": [
+          0.9939970397688925,
+          0.9944359270475893
+        ],
+        "attack_f1": 0.0,
+        "attack_precision": 0.0,
+        "attack_recall": 0.0,
+        "attack_recall_interval_95": [
+          0.0,
+          0.0017305104404775494
+        ],
+        "available": true,
+        "average_precision": 0.006641330609328089,
+        "balanced_accuracy": 0.49952444714240946,
+        "benign_false_positive_rate": 0.0009511057151810936,
+        "benign_false_positive_rate_interval_95": [
+          0.0008657700047152866,
+          0.0010448438513527107
+        ],
+        "confusion_matrix": [
+          [
+            455877,
+            434
+          ],
+          [
+            2216,
+            0
+          ]
+        ],
+        "evaluated_rows": 458527,
+        "negative_rows": 456311,
+        "positive_rows": 2216,
+        "roc_auc": 0.6492909173146343,
+        "score_quantiles": {
+          "maximum": 0.9742965282013891,
+          "median": 0.060551180979175806,
+          "minimum": 5.450722647766405e-05,
+          "p95": 0.7421324754825815,
+          "p99": 0.8287285458517503
+        },
+        "score_sha256": "b001ba76c052bb307c1c50dd53f7282d39a4d0dfe1858dc3933d906be0ae2e61",
+        "scored_rows": 458527
+      },
+      "phase17_resources": {
+        "calibration_score_seconds": 0.6558834579773247,
+        "fit_seconds": 10.633607332827523,
+        "process_peak_rss_bytes_through_candidate": 754794496
+      },
+      "score_kind": "attack_probability"
+    }
+  },
+  "schema_version": 1,
+  "scope": "one-recording calibration selection",
+  "selection_status": "no_candidate_met_recall_floor",
+  "version": "netraids-calibration-selection-v1"
+}

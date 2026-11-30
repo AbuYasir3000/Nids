@@ -127,3 +127,23 @@ def test_source_bundle_is_reproducible_and_contains_only_frozen_members(checkout
     with tarfile.open(first) as archive:
         assert archive.getnames() == [record["path"] for record in manifest["source"]["files"]] + ["release/manifest.json"]
         assert archive.extractfile("release/manifest.json").read() == manifest_bytes
+
+
+def test_research_bundle_keeps_the_historical_manifest_and_embeds_a_distinct_new_manifest(checkout, tmp_path):
+    for name in (*release.OPTIONAL_SOURCE_FILES, *release.RESEARCH_SOURCE_FILES):
+        write(checkout, name, name.encode())
+    write(checkout, "research/check_results.py", b"generated exhibit tool")
+    write(checkout, "release/phase23/deployment-receipt.json", b"post-build receipt")
+    write(checkout, "data/raw/private.csv", b"capture rows")
+
+    manifest = release.build_manifest(checkout, profile=release.RESEARCH_PROFILE)
+    assert release.verify_manifest(checkout, manifest) == []
+    destination = tmp_path / "research.tar.gz"
+    release.write_source_bundle(destination, checkout, b"new manifest", manifest)
+    with tarfile.open(destination) as archive:
+        assert archive.getnames().count("release/manifest.json") == 1
+        assert archive.extractfile("release/manifest.json").read() == b"release/manifest.json"
+        assert archive.extractfile(release.RESEARCH_MANIFEST_PATH).read() == b"new manifest"
+        assert "research/check_results.py" in archive.getnames()
+        assert "data/raw/private.csv" not in archive.getnames()
+        assert "release/phase23/deployment-receipt.json" not in archive.getnames()

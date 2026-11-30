@@ -7,7 +7,8 @@ import pandas as pd
 
 
 CORRELATION_VERSION = "netra-incident-correlation-v1"
-_SIGNALS = ("known", "binary", "anomaly", "source", "multiport", "target")
+_LEGACY_MODEL_SIGNALS = ("known", "binary", "anomaly")
+_SIGNALS = (*_LEGACY_MODEL_SIGNALS, "source", "multiport", "target", "primary")
 _METADATA_COLUMNS = ("source_ip", "destination_ip", "window_start", "timestamp")
 _CHECKPOINT_ROWS = 2048
 _EVENT_COUNTS = (
@@ -171,6 +172,8 @@ def correlate_incidents(metadata, flags, events, *, checkpoint=None):
     Related behavioral events must share at least one member flow. Remaining
     flagged rows are grouped by their directed address pair and UTC minute
     when all three values are observed. Incomplete rows get separate incidents.
+    With an active primary, legacy model signals describe incident evidence
+    and the primary and behavioral signals determine additional membership.
     """
     _checkpoint(checkpoint, 0)
     observed = tuple(
@@ -199,8 +202,9 @@ def correlate_incidents(metadata, flags, events, *, checkpoint=None):
             for group, rows in groups.items()
         )
 
+    membership_signals = signals[:, len(_LEGACY_MODEL_SIGNALS):] if "primary" in flags else signals
     endpoint_groups = defaultdict(list)
-    for index, row in enumerate(np.flatnonzero(signals.any(axis=1))):
+    for index, row in enumerate(np.flatnonzero(membership_signals.any(axis=1))):
         _checkpoint(checkpoint, index)
         if row in anchored_rows:
             continue

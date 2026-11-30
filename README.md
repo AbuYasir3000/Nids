@@ -2,7 +2,7 @@
 
 A final year project that explores supervised and anomaly based detection on network flow records from the CIC-IDS2017 dataset. The project contains a Random Forest classifier, an Isolation Forest anomaly detector, offline evaluation scripts, a FastAPI service, and a React dashboard.
 
-[Phase history and roadmap](docs/roadmap.md) · [Operator guide](docs/operator-guide.md) · [Research record](research/README.md)
+[Phase history and roadmap](docs/roadmap.md) · [Dataset inventory](docs/dataset-inventory.md) · [Shared training flow contract](docs/shared-flow-contract.md) · [Training corpus](docs/training-corpus.md) · [Model candidates](docs/model-candidates.md) · [Evaluation protocol](docs/evaluation-protocol.md) · [Phase 19 results](docs/phase19-evaluation.md) · [Phase 20 serving](docs/qualified-serving.md) · [Operator guide](docs/operator-guide.md) · [Research record](research/README.md)
 
 ## What it does
 
@@ -200,6 +200,8 @@ After a capture finishes, select **Review incidents**. Each incident explains ho
 
 ## Replay recorded captures
 
+For the interactive story and the keyboard, touch, and reduced-motion checks, see [Phase 22 frontend motion](docs/frontend-motion.md).
+
 After a fresh analysis, choose **Replay capture** below the results or open **Replay**. Drag the timeline scrubber or step through the recorded UTC minutes. **Play** advances one recorded minute per second at **1×** and skips empty minutes. The flow, behavioral event, and incident panes use the same selected window. Select **Inspect** to open the original flow evidence.
 
 Replay uses the stored findings from analysis time. Each flow appears in the minute of its recorded timestamp. Flows with the same timestamp follow their original capture row order. Returning to the same minute gives the same findings, even after an incident review is recorded. Flows without a usable timestamp are counted separately and remain available in **Flow evidence**.
@@ -282,6 +284,8 @@ The dataset and split manifest fixes the dataset checksum, ordered input feature
 These intervals describe labeled flows in the bundled development captures. Flows in one capture can be correlated, and estimating performance on another network requires independent capture data. The dashboard’s **Evaluation** tab scores the active upload against its supplied labels. Its evaluation JSON records the capture digest, installed artifact digests, thresholds, and per-detector scores.
 
 ## Compare model accuracy
+
+The current **Evaluation → Model comparison** workspace compares the deployed primary, six Phase 17 research candidates, and the always-benign baseline. Choose **Development benchmark** for the frozen Phase 19 metrics or **Current capture** for your latest compatible upload. Each report can be downloaded as JSON. [Phase 21 operator guide](docs/model-comparison.md)
 
 Open **Evaluation → Model accuracy benchmark** to see accuracy, attack recall, and 95% accuracy intervals. Switch between **All held-out flows**, **DDoS capture**, and **PortScan capture**. The dashboard reads the published benchmark results as soon as the page opens.
 

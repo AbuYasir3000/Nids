@@ -51,7 +51,7 @@ def _insert_batches(db, statement, rows, checkpoint):
         db.executemany(statement, batch)
 
 
-def store_replay(db, metadata, masks, *, checkpoint=None):
+def store_replay(db, metadata, masks, *, alert_bits=_ALERT_BITS, checkpoint=None):
     """Index observed flow timestamps inside the caller's evidence transaction."""
     if len(metadata) != len(masks):
         raise ValueError("Replay timestamps and signals must have one entry per flow.")
@@ -82,7 +82,7 @@ def store_replay(db, metadata, masks, *, checkpoint=None):
     observed = timestamps[timed].to_numpy(dtype="datetime64[ns]").view(np.int64)
     window_seconds = windows[timed].to_numpy(dtype="datetime64[ns]").view(np.int64) // _NANOS_PER_SECOND
     starts, indices, counts = np.unique(window_seconds, return_inverse=True, return_counts=True)
-    alert_flows = (np.asarray(masks, dtype=np.uint8)[timed] & _ALERT_BITS) != 0
+    alert_flows = (np.asarray(masks, dtype=np.uint16)[timed] & alert_bits) != 0
     flagged = np.bincount(indices[alert_flows], minlength=len(starts))
 
     _insert_batches(db, "INSERT INTO replay_windows VALUES (?, ?, ?, ?)", (

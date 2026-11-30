@@ -44,12 +44,17 @@ from src.flow_feed import FlowFeedError, copy_flow_snapshot, get_flow_snapshot, 
 from src.flow_contract import normalize_flow_labels, read_flow_csv
 from src.hybrid_detector import MODEL_DIR, FlowFeatureInputError, HybridNIDS
 from src.incident_store import FeedbackConflict, IncidentNotFound, query_incidents, read_incident, record_feedback
+from src.model_comparison import ResearchComparison
+from src.model_comparison_benchmark import build_comparison_benchmark
 from src.model_lifecycle import LifecycleError, ModelLifecycle, pinned_active_model_path
 from src.model_monitoring import compare_shadow_model, load_drift_reference, measure_capture_drift
 from src.model_provenance import describe_detector
 from src.observability import REQUEST_ID_HEADER, RequestObservability
 from src.pcap_converter import convert_pcap_to_csv, normalize_flow_columns
 from src.replay_store import ReplayUnavailable, ReplayWindowNotFound, read_replay, read_replay_window
+from src.serving_bundle import ServingCatalog, score_capture
+from src.serving_flow_features import serving_flow_features
+from src.serving_registry import ServingRegistry
 from src.siem_export import SiemExportError, build_siem_export, publish_siem_export
 from src.traffic_features import (
     PORT_DIVERSITY_THRESHOLD,
@@ -93,6 +98,9 @@ SIEM_OUTBOX_DIR = _configured_directory("NETRA_SIEM_OUTBOX_DIR")
 FRONTEND_DIR = _configured_directory("NETRA_FRONTEND_DIR")
 INTEGRATION_TOKEN = os.getenv("NETRA_INTEGRATION_TOKEN")
 MODEL_LIFECYCLE_PATH = Path(os.getenv("NETRA_MODEL_LIFECYCLE_STATE") or MODEL_DIR / "lifecycle-v1.json").expanduser()
+SERVING_BUNDLE_DIR = _configured_directory("NETRA_SERVING_BUNDLE_DIR")
+SERVING_STATE_PATH = _configured_directory("NETRA_SERVING_STATE") or MODEL_LIFECYCLE_PATH.with_name("serving-v1.json")
+RESEARCH_CANDIDATES_DIR = _configured_directory("NETRA_RESEARCH_CANDIDATES_DIR") or PROJECT_ROOT / "data/processed/netraids-candidates-v1"
 
 RESULTS_DIR = _configured_directory("NETRA_RESULTS_DIR") or Path(tempfile.gettempdir()) / "sentinelai_nids_results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -149,6 +157,26 @@ except Exception as exc:
     detector_error = f"{type(exc).__name__}: {exc}"
     print(f"Model loading failed: {detector_error}")
 
+serving_registry = None
+serving_error = None
+serving_catalog = None
+try:
+    serving_catalog = ServingCatalog(SERVING_BUNDLE_DIR)
+    serving_registry = ServingRegistry(SERVING_STATE_PATH, serving_catalog)
+except Exception:
+    logger.exception("Could not load the qualified detector serving registry.")
+    if SERVING_BUNDLE_DIR is not None or SERVING_STATE_PATH.exists():
+        serving_error = "The qualified detector serving registry could not be loaded. Check its state and installed bundles."
+
+comparison_benchmark = None
+research_comparison = None
+if serving_catalog is not None:
+    try:
+        comparison_benchmark = build_comparison_benchmark(serving_catalog)
+        research_comparison = ResearchComparison(serving_catalog, RESEARCH_CANDIDATES_DIR)
+    except (ValueError, KeyError, TypeError):
+        logger.exception("Could not validate the expanded model comparison benchmark.")
+
 capture_comparison = None
 try:
     capture_comparison = load_capture_comparison()
@@ -172,6 +200,12 @@ def _detector_snapshot():
     return current, None, None
 
 
+def _serving_health_error(snapshot=None):
+    if snapshot is None and serving_registry is not None:
+        snapshot = serving_registry.snapshot()
+    return serving_error or (snapshot.active_error if snapshot is not None else None)
+
+
 @app.get("/")
 def home():
     if FRONTEND_DIR is not None:
@@ -185,7 +219,7 @@ def home():
         "system": "Hybrid Network Intrusion Detection System",
         "status": "online",
         "version": "2.2.0",
-        "detector_ready": active is not None,
+        "detector_ready": active is not None and _serving_health_error() is None,
         "generalized_model_ready": bool(getattr(active, "generalized_model_ready", False)),
         "capture_comparison_ready": capture_comparison is not None,
         "max_file_size_mb": MAX_JOB_UPLOAD_BYTES // (1024 * 1024),
@@ -200,13 +234,14 @@ def home():
 @app.get("/health")
 def health():
     active, _, _ = _detector_snapshot()
+    error = _serving_health_error()
     return {
         "api_status": "online",
-        "detector_ready": active is not None,
+        "detector_ready": active is not None and error is None,
         "generalized_model_ready": bool(getattr(active, "generalized_model_ready", False)),
         "capture_comparison_ready": capture_comparison is not None,
         "managed_job_max_upload_bytes": MAX_JOB_UPLOAD_BYTES,
-        "detector_error": detector_error,
+        "detector_error": detector_error or error,
     }
 
 
@@ -219,7 +254,7 @@ def liveness():
 def readiness():
     active, _, _ = _detector_snapshot()
     checks = {
-        "detector": active is not None,
+        "detector": active is not None and _serving_health_error() is None,
         "analysis_worker": job_manager.observability_snapshot()["available"],
         "results_storage": RESULTS_DIR.is_dir() and os.access(RESULTS_DIR, os.R_OK | os.W_OK | os.X_OK),
         "frontend": FRONTEND_DIR is None or (FRONTEND_DIR / "index.html").is_file(),
@@ -289,6 +324,51 @@ def _capture_model_monitoring(features, actual_labels, active_labels, active, sh
     return report
 
 
+def _capture_serving(snapshot, serving_features, results, legacy_flags, *, checkpoint):
+    report = {
+        "revision": snapshot.revision if snapshot is not None else None,
+        "active": None, "shadow": None,
+        "primary_decision_source": "legacy", "primary": None,
+        "shadow_comparison": None, "shadow_error": None,
+    }
+    if snapshot is None:
+        return report
+    report["shadow"] = snapshot.shadow_reference
+    report["shadow_error"] = snapshot.shadow_error
+    if snapshot.active is None and snapshot.shadow is None:
+        return report
+
+    if checkpoint is not None:
+        checkpoint("predicting")
+    eligible, reasons = serving_features
+    active_flags = legacy_flags
+    if snapshot.active is not None:
+        scores, active_flags, summary = score_capture(snapshot.active, eligible, reasons)
+        results["primary_model_score"] = scores
+        results["is_primary_model_alert"] = active_flags
+        report.update(active=snapshot.active.identity, primary=summary, primary_decision_source="qualified_candidate")
+
+    if snapshot.shadow is not None:
+        if checkpoint is not None:
+            checkpoint("predicting")
+        try:
+            scores, shadow_flags, summary = score_capture(snapshot.shadow, eligible, reasons)
+        except Exception:
+            logger.exception("Could not score the configured research shadow model.")
+            report["shadow_error"] = "The configured research shadow could not score this capture."
+        else:
+            results["research_shadow_score"] = scores
+            results["is_research_shadow_alert"] = shadow_flags
+            compared = active_flags.notna() & shadow_flags.notna()
+            active_only = int((active_flags[compared] & ~shadow_flags[compared]).sum())
+            shadow_only = int((~active_flags[compared] & shadow_flags[compared]).sum())
+            report["shadow_comparison"] = {
+                **summary, "compared_rows": int(compared.sum()), "disagreement_rows": active_only + shadow_only,
+                "active_only_alerts": active_only, "shadow_only_alerts": shadow_only,
+            }
+    return report
+
+
 def _run_detection_pipeline(
     data_path: Path,
     original_filename: str,
@@ -300,6 +380,10 @@ def _run_detection_pipeline(
     checkpoint=None,
 ) -> Dict[str, Any]:
     active, shadow, lifecycle_revision = _detector_snapshot()
+    serving_snapshot = serving_registry.snapshot() if serving_registry is not None else None
+    error = _serving_health_error(serving_snapshot)
+    if error is not None:
+        raise HTTPException(503, error)
     if active is None:
         raise HTTPException(
             status_code=503,
@@ -396,6 +480,29 @@ def _run_detection_pipeline(
     model_monitoring = _capture_model_monitoring(
         model_features, actual_labels, predicted_labels, active, shadow, lifecycle_revision, checkpoint,
     )
+    legacy_model_flags = predicted_labels.ne("BENIGN").fillna(False)
+    for flag_column in ("is_generalized_attack", "is_anomaly"):
+        if flag_column in results_df.columns:
+            legacy_model_flags |= results_df[flag_column].fillna(False).astype(bool)
+
+    serving_features = None
+    if research_comparison is not None or (serving_snapshot and (serving_snapshot.active or serving_snapshot.shadow)):
+        serving_features = serving_flow_features(model_features, converted_pcap=suffix in PCAP_SUFFIXES)
+    model_serving = _capture_serving(serving_snapshot, serving_features, results_df, legacy_model_flags, checkpoint=checkpoint)
+
+    capture_filename = PureWindowsPath(original_filename).name
+    capture_format = suffix.removeprefix(".")
+    detector_provenance = describe_detector(active, source_format=capture_format)
+    detection_policy = describe_detection_policy(active, detector_provenance)
+    model_comparison = None
+    if research_comparison is not None:
+        model_comparison = research_comparison.compare(
+            *serving_features, actual_labels,
+            capture={"sha256": capture_sha256, "filename": capture_filename, "format": capture_format, "analysis_id": analysis_id},
+            primary_flags=results_df.get("is_primary_model_alert", legacy_model_flags),
+            primary_identity=model_serving["active"], detector=detector_provenance, policy=detection_policy,
+            checkpoint=checkpoint,
+        )
     if checkpoint is not None:
         checkpoint("building_evidence")
     binary_ready = getattr(active, "generalized_model_ready", False)
@@ -568,14 +675,7 @@ def _run_detection_pipeline(
             .sum()
         )
 
-    known_attack_flags = predicted_labels.ne("BENIGN").fillna(False)
-    any_flow_flag = known_attack_flags.copy()
-    for flag_column in ("is_generalized_attack", "is_anomaly"):
-        if flag_column in results_df.columns:
-            any_flow_flag |= (
-                results_df[flag_column].fillna(False).astype(bool)
-            )
-    flagged_flow_count = int(any_flow_flag.sum())
+    any_flow_flag = legacy_model_flags
     high_rate_multiport_flow_count = int(
         results_df.get(
             "is_high_rate_multiport_activity",
@@ -615,6 +715,19 @@ def _run_detection_pipeline(
 
     target_flood_flags, target_flood_events = target_flood_analysis(df, metadata=flow_metadata)
     results_df["is_target_flood_activity"] = target_flood_flags
+    counting_note = (
+        "All counts are flow-level. flagged_flow_count is the union of "
+        "known-class model flags, generalized model flags, and anomalies. "
+        "Source-rate and port-diversity heuristics are separate and are "
+        "not included. These are not deduplicated incidents."
+    )
+    if model_serving["active"] is not None:
+        any_flow_flag = results_df["is_primary_model_alert"].fillna(False) | target_flood_flags
+        for flag_column in ("is_source_burst_alert", "is_high_rate_multiport_activity"):
+            if flag_column in results_df:
+                any_flow_flag |= results_df[flag_column].fillna(False).astype(bool)
+        counting_note = "Flagged flows are the union of qualified primary alerts and behavioral signals."
+    flagged_flow_count = int(any_flow_flag.sum())
     target_flood_flow_count = int(target_flood_flags.sum())
     target_flood_alerts = target_flood_events.to_dict(orient="records") if not target_flood_events.empty else []
 
@@ -645,10 +758,6 @@ def _run_detection_pipeline(
         ),
     }
 
-    capture_filename = PureWindowsPath(original_filename).name
-    capture_format = suffix.removeprefix(".")
-    detector_provenance = describe_detector(active, source_format=capture_format)
-    detection_policy = describe_detection_policy(active, detector_provenance)
     detection_policy["evaluation"] = evaluate_detection_policy(
         actual_labels, results_df, flow_metadata.reset_index(drop=True), detection_policy,
     )
@@ -671,6 +780,10 @@ def _run_detection_pipeline(
             "revision": lifecycle_revision,
             "active": model_monitoring["active"],
             "shadow": model_monitoring["shadow"],
+        }
+    if serving_snapshot is not None:
+        analysis_manifest["serving"] = {
+            key: model_serving[key] for key in ("revision", "active", "shadow", "primary_decision_source")
         }
 
     results_path = output_dir / f"{analysis_id}.csv"
@@ -713,12 +826,7 @@ def _run_detection_pipeline(
         "flagged_flow_count": flagged_flow_count,
         "behavioral_findings": behavioral_findings,
         "evidence_summary": evidence_summary,
-        "counting_note": (
-            "All counts are flow-level. flagged_flow_count is the union of "
-            "known-class model flags, generalized model flags, and anomalies. "
-            "Source-rate and port-diversity heuristics are separate and are "
-            "not included. These are not deduplicated incidents."
-        ),
+        "counting_note": counting_note,
         "class_counts": class_counts,
         "columns": list(results_df.columns),
         "results": preview_df.to_dict(orient="records"),
@@ -727,7 +835,9 @@ def _run_detection_pipeline(
         "generalization_evaluation": generalization_evaluation,
         "evaluation_summary": evaluation_summary,
         "capture_model_comparison": comparison,
+        "model_comparison": model_comparison,
         "model_monitoring": model_monitoring,
+        "model_serving": model_serving,
         "detection_policy": detection_policy,
         "analysis_manifest": analysis_manifest,
     }
@@ -990,6 +1100,9 @@ def _job_filename(filename):
 
 
 def _require_job_detector():
+    error = _serving_health_error()
+    if error is not None:
+        raise JobError(503, error)
     if detector is None:
         raise JobError(503, "Detection models are unavailable.")
 
@@ -1076,6 +1189,60 @@ def promote_shadow_model(change: LifecycleChange):
 @app.post("/models/lifecycle/rollback", dependencies=[Depends(_private_job_headers), Depends(_integration_access)])
 def rollback_active_model(change: LifecycleChange):
     return _change_lifecycle(_lifecycle_registry().rollback, change.reason, change.expected_revision)
+
+
+@app.get("/models/serving/status", dependencies=[Depends(_private_job_headers)])
+def model_serving_status():
+    state = serving_registry.describe() if serving_registry is not None else {
+        "revision": None, "active": None, "shadow": None, "previous_active": None,
+        "candidates": [], "can_rollback": False,
+        "qualification": {"eligible": False, "reason": "Frozen serving evidence is unavailable."},
+        "error": serving_error,
+    }
+    return {**state, "available": serving_registry is not None, "operator_token_required": bool(INTEGRATION_TOKEN)}
+
+
+def _serving_registry():
+    if serving_registry is None:
+        raise JobError(503, "The qualified detector serving registry is unavailable.")
+    return serving_registry
+
+
+_SERVING_ACCESS = [Depends(_private_job_headers), Depends(_integration_access)]
+
+
+@app.get("/models/serving", dependencies=_SERVING_ACCESS)
+def describe_model_serving():
+    return _serving_registry().describe(include_history=True)
+
+
+class ServingChange(LifecycleChange):
+    actor: str = Field(min_length=1, max_length=120)
+
+
+class ServingShadowChange(ServingChange):
+    candidate_id: str | None = Field(..., max_length=64)
+
+
+@app.post("/models/serving/shadow", dependencies=_SERVING_ACCESS)
+def select_serving_shadow(change: ServingShadowChange):
+    try:
+        return _serving_registry().change("shadow", change.actor, change.reason, change.expected_revision,
+                                          candidate_id=change.candidate_id)
+    except LifecycleError as exc:
+        raise JobError(exc.status_code, exc.detail) from exc
+
+
+@app.post("/models/serving/{action}", dependencies=_SERVING_ACCESS)
+def change_serving_primary(action: Literal["promote", "rollback"], change: ServingChange):
+    return _change_lifecycle(_serving_registry().change, action, change.actor, change.reason, change.expected_revision)
+
+
+@app.get("/models/comparison/benchmark", dependencies=[Depends(_private_job_headers)])
+def frozen_model_comparison():
+    if comparison_benchmark is None:
+        raise JobError(503, "The frozen model comparison benchmark is unavailable.")
+    return comparison_benchmark
 
 
 jobs = APIRouter(prefix="/jobs", dependencies=[Depends(_private_job_headers)])
@@ -1315,6 +1482,12 @@ def _job_siem_export(token, job_id):
         policy_digest = manifest.get("policy", {}).get("sha256")
         if not capture_digest or not policy_digest:
             raise JobError(409, "Capture provenance is unavailable. Analyze the capture again to export findings.")
+        primary = manifest.get("serving", {}).get("active")
+        if primary is not None:
+            # Keep the legacy export namespace and bind qualified findings to their exact decision rule.
+            policy_digest = hashlib.sha256(
+                bytes.fromhex(policy_digest) + bytes.fromhex(primary["bundle_manifest_sha256"]),
+            ).hexdigest()
         try:
             return build_siem_export(path, capture_sha256=capture_digest, policy_sha256=policy_digest)
         except SiemExportError as exc:

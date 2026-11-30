@@ -1,0 +1,241 @@
+{
+  "assignments": {
+    "calibration": [
+      "cic-ids2017/2017-07-06"
+    ],
+    "development_test": [
+      "cic-ids2017/2017-07-07"
+    ],
+    "train": [
+      "cic-ids2017/2017-07-03",
+      "cic-ids2017/2017-07-04",
+      "cic-ids2017/2017-07-05",
+      "cse-cic-ids2018/2018-03-01"
+    ]
+  },
+  "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+  "feature_columns": [
+    "flow_duration_us",
+    "forward_packets",
+    "backward_packets",
+    "forward_payload_bytes",
+    "backward_payload_bytes",
+    "packets_per_second",
+    "payload_bytes_per_second"
+  ],
+  "inventory_sha256": "15c82c7675054ae03311c02ba1608a4350cdd08323131161a8fef90f585f769a",
+  "native_record_audit": {
+    "calibration": {
+      "conflicting_native_rows": 0,
+      "repeated_same_label_rows": 143
+    },
+    "development_test": {
+      "conflicting_native_rows": 0,
+      "repeated_same_label_rows": 5
+    },
+    "train": {
+      "conflicting_native_rows": 10,
+      "repeated_same_label_rows": 128
+    }
+  },
+  "plan_sha256": "092e99042a77bcf95884b7f7093e583aba3838b95869bcfc4a1cd0f5bbec003e",
+  "qualification_sha256": "dfa40d357b242fb298d699ee4e734d9558b52951e5ae315a6ca7729f0831ca3c",
+  "schema_version": 1,
+  "sealed_recording_families": [
+    "ctu-13",
+    "keio-hikari-2021",
+    "upct-trust-lab"
+  ],
+  "selected_feature_overlap": {
+    "calibration": {
+      "holdout_rows_with_shared_vectors": 104430,
+      "shared_vectors": 22913
+    },
+    "development_test": {
+      "holdout_rows_with_shared_vectors": 121335,
+      "shared_vectors": 23128
+    }
+  },
+  "sources": [
+    {
+      "capture_group": "cse-cic-ids2018/2018-03-01",
+      "capture_id": "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "dataset_id": "cse-cic-ids2018-aws-flow-csv",
+      "has_both_endpoint_columns": false,
+      "sha256": "b0534c5d7d8b41e03df71c6966c995d116a8ed28e61f377c8b14cdf5d28f4edf",
+      "size_bytes": 107842858
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-03",
+      "capture_id": "Monday-WorkingHours.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "96f26aea87d513073769b48ce204c2921791149e1c6225f7db65a3fed7973820",
+      "size_bytes": 268649908
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-04",
+      "capture_id": "Tuesday-WorkingHours.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "ae9c88e10c41a8eb1ff454ae98bc513454925097d0b0b57180f94e79de445815",
+      "size_bytes": 174696560
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-05",
+      "capture_id": "Wednesday-workingHours.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "ed538e85b84181e8897dedb3d37d365982f44b27eccd67c477581a8b65f3d170",
+      "size_bytes": 285642925
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-06",
+      "capture_id": "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "d74238e054023c8bd4d8056650463cadb25c100fb0e26ebd4272c07b5c022c4b",
+      "size_bytes": 108723183
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-06",
+      "capture_id": "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "e3deaff483d18b53b100a441dff9b8919416df8876b4edcc0f0d1e4bf48397d0",
+      "size_bytes": 92030223
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-07",
+      "capture_id": "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "1f779b4f0d78f9225554c4de53b5a2c07912b60dcd136ee4c5c1d0d2496b7cc4",
+      "size_bytes": 96101069
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-07",
+      "capture_id": "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "7e2ddaa80a5849ba629463296b6128436c161b4a32e8034bb5beae06b0c45e08",
+      "size_bytes": 101874777
+    },
+    {
+      "capture_group": "cic-ids2017/2017-07-07",
+      "capture_id": "Friday-WorkingHours-Morning.pcap_ISCX.csv",
+      "dataset_id": "cic-ids2017-generated-flows",
+      "has_both_endpoint_columns": true,
+      "sha256": "c061cd98f39d8054aeaed6244a5129a20b3985983d0d022b860ae8aa07fe8d21",
+      "size_bytes": 75386737
+    }
+  ],
+  "splits": {
+    "calibration": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 456311,
+          "Infiltration": 36,
+          "Web Brute Force": 1507,
+          "Web SQL Injection": 21,
+          "Web XSS": 652
+        }
+      },
+      "filename": "calibration.csv",
+      "rows": 458527,
+      "sha256": "b4676e25af986b7b031b39481b54e6332baae4f2eb8a05332cd64192562334bf",
+      "size_bytes": 99735849
+    },
+    "development_test": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 413974,
+          "Bot": 1966,
+          "DDoS": 128027,
+          "PortScan": 158924
+        }
+      },
+      "filename": "development_test.csv",
+      "rows": 702891,
+      "sha256": "52ba15d1361c739cceb8125c739a1d4cf3786b94c926b7caf6eff3242da0d5cc",
+      "size_bytes": 147069821
+    },
+    "train": {
+      "by_source_and_label": {
+        "cic-ids2017-generated-flows": {
+          "BENIGN": 623000,
+          "DoS GoldenEye": 6707,
+          "DoS Hulk": 108835,
+          "DoS Slowhttptest": 3404,
+          "DoS Slowloris": 3199,
+          "FTP Brute Force": 2773,
+          "Heartbleed": 8,
+          "SSH Brute Force": 2074
+        },
+        "cse-cic-ids2018-aws-flow-csv": {
+          "BENIGN": 115000,
+          "Infiltration": 35000
+        }
+      },
+      "filename": "train.csv",
+      "rows": 900000,
+      "sha256": "213cc357e7d2868c87b7db5247d3018d231755c44f8a2d6a02c5cd39acadce67",
+      "size_bytes": 186250870
+    }
+  },
+  "training_budget": {
+    "baseline_rows": 163315,
+    "observed_by_source_and_target": {
+      "cic-ids2017-generated-flows": {
+        "attack": 127000,
+        "benign": 623000
+      },
+      "cse-cic-ids2018-aws-flow-csv": {
+        "attack": 35000,
+        "benign": 115000
+      }
+    },
+    "observed_multiplier": 5.510822643357928,
+    "observed_rows": 900000,
+    "requested_by_source_and_target": {
+      "cic-ids2017-generated-flows": {
+        "attack": 127000,
+        "benign": 623000
+      },
+      "cse-cic-ids2018-aws-flow-csv": {
+        "attack": 35000,
+        "benign": 115000
+      }
+    },
+    "shortfall": 0,
+    "target_met": true,
+    "target_rows": [
+      816575,
+      979890
+    ]
+  },
+  "training_pool": {
+    "candidates_by_source_and_label": {
+      "cic-ids2017-generated-flows": {
+        "BENIGN": 939527,
+        "DoS GoldenEye": 10281,
+        "DoS Hulk": 166335,
+        "DoS Slowhttptest": 5172,
+        "DoS Slowloris": 4867,
+        "FTP Brute Force": 4259,
+        "Heartbleed": 11,
+        "SSH Brute Force": 3149
+      },
+      "cse-cic-ids2018-aws-flow-csv": {
+        "BENIGN": 164184,
+        "Infiltration": 55189
+      }
+    },
+    "distinct_feature_and_label_pairs": 1352974,
+    "eligible_before_deduplication": 1991465,
+    "excluded_conflicting_native_rows": 10,
+    "feature_vectors_with_both_binary_targets": 10221,
+    "redundant_feature_and_label_rows": 638481
+  },
+  "version": "netraids-training-corpus-v1"
+}

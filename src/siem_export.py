@@ -23,7 +23,7 @@ import time
 _SCHEMA_VERSION = 1
 _EVENT_TYPE = "netra.incident"
 _KINDS = frozenset({"behavioral", "model_window", "single_flow"})
-_SIGNALS = ("known", "binary", "anomaly", "source", "multiport", "target")
+_SIGNALS = ("known", "binary", "anomaly", "source", "multiport", "target", "primary")
 _HEX_SHA256 = re.compile(r"[a-fA-F0-9]{64}")
 _MAX_ATTEMPTS = 3
 _TRANSIENT_ERRORS = {errno.EAGAIN, errno.EBUSY, errno.EINTR, errno.ETIMEDOUT}

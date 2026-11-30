@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "version": "netraids-training-corpus-v1",
+  "contract_sha256": "feff3c3a28930dec734e372d638da9486c1433b0bfb3d2008e6dee8f8ed5468d",
+  "qualification_sha256": "dfa40d357b242fb298d699ee4e734d9558b52951e5ae315a6ca7729f0831ca3c",
+  "inventory_sha256": "15c82c7675054ae03311c02ba1608a4350cdd08323131161a8fef90f585f769a",
+  "assignments": {
+    "train": [
+      "cic-ids2017/2017-07-03",
+      "cic-ids2017/2017-07-04",
+      "cic-ids2017/2017-07-05",
+      "cse-cic-ids2018/2018-03-01"
+    ],
+    "calibration": ["cic-ids2017/2017-07-06"],
+    "development_test": ["cic-ids2017/2017-07-07"]
+  },
+  "sealed_recording_families": ["ctu-13", "keio-hikari-2021", "upct-trust-lab"],
+  "training_source_priority": ["cse-cic-ids2018-aws-flow-csv", "cic-ids2017-generated-flows"],
+  "training_quotas": {
+    "cic-ids2017-generated-flows": {"benign": 623000, "attack": 127000},
+    "cse-cic-ids2018-aws-flow-csv": {"benign": 115000, "attack": 35000}
+  },
+  "selection_seed": "netraids-corpus-v1/900000"
+}

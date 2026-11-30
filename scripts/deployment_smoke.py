@@ -3,6 +3,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ from urllib.request import Request, urlopen
 
 
 FLOW_COUNT = 8
+BROWSER_FLOW_COUNT = 10_000
 REPLAY_WINDOWS = 3
 TIMEOUT = 60
 
@@ -71,6 +73,26 @@ def write_fixture(directory):
                 1 if flagged else 2, "DDoS" if flagged else "BENIGN",
             ])
     print(f"Wrote synthetic models and an {FLOW_COUNT}-flow capture under {directory}", flush=True)
+
+
+def write_browser_capture(directory):
+    """Expand the eight sample flows into 100 occupied UTC minutes with distinct flow IDs."""
+    with (directory / "capture.csv").open(newline="", encoding="utf-8") as source:
+        reader = csv.DictReader(source)
+        fields = reader.fieldnames
+        sample = list(reader)
+    start = datetime(2025, 1, 1, 12, tzinfo=timezone.utc)
+    with (directory / "capture-performance.csv").open("x", newline="", encoding="utf-8") as destination:
+        writer = csv.DictWriter(destination, fields)
+        writer.writeheader()
+        for index in range(BROWSER_FLOW_COUNT):
+            row = sample[index % len(sample)].copy()
+            row["Flow ID"] = f"synthetic-performance-{index + 1}"
+            row["Source Port"] = 40_000 + index
+            observed = start + timedelta(minutes=index // 100, seconds=index % 60)
+            row["Timestamp"] = observed.isoformat().replace("+00:00", "Z")
+            writer.writerow(row)
+    print(f"Wrote a {BROWSER_FLOW_COUNT:,}-flow browser benchmark capture under {directory}", flush=True)
 
 
 def request(url, path, *, method="GET", token=None, data=None):
@@ -195,6 +217,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     fixture = commands.add_parser("fixture", help="write test-only model artifacts and capture")
     fixture.add_argument("directory", type=Path)
+    fixture.add_argument("--browser-benchmark", action="store_true", help="also write capture-performance.csv")
     exercise = commands.add_parser("load", help="submit and verify a bounded concurrent batch")
     exercise.add_argument("--requests", type=int, choices=range(1, 13), default=8)
     recovery = commands.add_parser("recover", help="verify session isolation and fresh analysis after a restart")
@@ -207,6 +230,8 @@ def main():
     try:
         if options.command == "fixture":
             write_fixture(options.directory)
+            if options.browser_benchmark:
+                write_browser_capture(options.directory)
         elif options.command == "load":
             load(options.url, options.capture, options.requests, options.session_file)
         else:

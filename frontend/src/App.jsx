@@ -33,6 +33,7 @@ import IncidentWorkspace from "./IncidentWorkspace.jsx";
 import IntegrationsWorkspace from "./IntegrationsWorkspace.jsx";
 import JobProgress from "./JobProgress.jsx";
 import ModelBenchmark from "./ModelBenchmark.jsx";
+import ModelComparisonWorkspace from "./ModelComparisonWorkspace.jsx";
 import ModelLifecycleWorkspace from "./ModelLifecycleWorkspace.jsx";
 import PipelineStory from "./PipelineStory.jsx";
 import ReplayWorkspace from "./ReplayWorkspace.jsx";
@@ -123,7 +124,7 @@ export default function App() {
   const onComplete = useCallback((result) => {
     const followLatest = activeTabRef.current === "console";
     setAnalysisView((view) => completeAnalysis(view, result, followLatest));
-  }, []);
+  }, [setAnalysisView]);
   const [fileError, setFileError] = useState(null);
   const [exportError, setExportError] = useState(null);
   const [initialSignal, setInitialSignal] = useState("all");
@@ -273,6 +274,12 @@ export default function App() {
     navigate("forensics");
   };
 
+  const openStoryWorkspace = (workspace) => {
+    if (workspace === "forensics") inspectSignal("all");
+    else navigate(workspace);
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
   const viewAnalysis = (capture) => {
     setExportError(null);
     setAnalysisView((view) => ({ ...view, viewed: capture }));
@@ -390,7 +397,7 @@ export default function App() {
         {/* ── 1. DETECTION CONSOLE TAB ── */}
         {activeTab === "console" && (
           <div className="panel-enter">
-            <CaptureHero scanning={busy} />
+            <CaptureHero scanning={busy} captureId={results?.analysis_id} />
 
             <section className="upload-grid-row" id="capture-upload" aria-label="Analyze a capture" tabIndex={-1}>
               <label
@@ -537,13 +544,16 @@ export default function App() {
                 </div>
               </section>
             )}
-            <PipelineStory onOpenPipeline={() => navigate("architecture")} />
+            <PipelineStory onOpenWorkspace={openStoryWorkspace} />
           </div>
         )}
 
         {/* ── 2. MODEL EVALUATION & CONFUSION MATRIX TAB ── */}
         {activeTab === "evaluation" && (
           <div className="panel-enter">
+            <ModelComparisonWorkspace apiBase={API_URL} results={results} onChooseCapture={() => navigate("console")} />
+            <details className="comparison-history">
+              <summary>Earlier evaluation and detector policy</summary>
             <CaptureModelComparison results={results} />
             <DetectionPolicy results={results} onInspectDisagreement={() => inspectSignal("disagreement")} />
             <ModelBenchmark />
@@ -699,6 +709,7 @@ export default function App() {
                 </div>
               </section>
             )}
+            </details>
           </div>
         )}
 

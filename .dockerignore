@@ -6,6 +6,11 @@
 !src/**/*.py
 !benchmarks/
 !benchmarks/capture-drift-v1.json
+!benchmarks/shared-flow-contract-v1.json
+!benchmarks/model-candidates-v1.reference.json
+!benchmarks/evaluation-protocol-v1.json
+!benchmarks/calibration-selection-v1.reference.json
+!benchmarks/phase19-evaluation-v1.reference.json
 !frontend/
 !frontend/index.html
 !frontend/package.json

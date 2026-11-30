@@ -18,7 +18,7 @@ import {
 import { summarizeDetection } from "./detection.mjs";
 import NetworkRadar from "./NetworkRadar.jsx";
 
-export function CaptureHero({ scanning }) {
+export function CaptureHero({ scanning, captureId }) {
   return (
     <section className="hero-header-card" data-motion-surface data-cursor-surface="dark">
       <div className="hero-signal-field" aria-hidden="true">
@@ -52,7 +52,7 @@ export function CaptureHero({ scanning }) {
           <div className="radar-spark radar-spark-top" />
           <div className="radar-spark radar-spark-bottom" />
           <div className="radar-screen">
-            <NetworkRadar scanning={scanning} />
+            <NetworkRadar scanning={scanning} captureId={captureId} />
           </div>
         </div>
       </div>
@@ -129,6 +129,7 @@ export default function CaptureOverview({ results, onExport, onInspect, onCompar
   );
   const binaryAvailable = results.evidence_summary?.provenance?.binary_available
     ?? Boolean(hasPreviewScore || signals.binary > 0);
+  const primary = signals.primary;
 
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
@@ -161,7 +162,9 @@ export default function CaptureOverview({ results, onExport, onInspect, onCompar
             </div>
             <p className="verdict-summary-text">
               <strong>{results.filename}</strong> · {total.toLocaleString()} flows analyzed
-              {signals.flagged != null && <> · {signals.flagged.toLocaleString()} flagged by models</>}
+              {primary
+                ? primary.eligible != null && <> · {primary.eligible.toLocaleString()} scored by primary detector</>
+                : signals.flagged != null && <> · {signals.flagged.toLocaleString()} flagged by models</>}
             </p>
           </div>
         </div>
@@ -177,7 +180,7 @@ export default function CaptureOverview({ results, onExport, onInspect, onCompar
             </button>
           )}
           <button type="button" className="export-csv-btn" onClick={onCompare}>
-            <BarChart3 size={16} aria-hidden="true" /> Compare three models
+            <BarChart3 size={16} aria-hidden="true" /> Compare models
           </button>
           <button type="button" className="export-csv-btn open-evidence-btn" data-cursor="inspect" onClick={() => onInspect("all")}>
             <Eye size={16} aria-hidden="true" /> Open flow evidence
@@ -190,7 +193,10 @@ export default function CaptureOverview({ results, onExport, onInspect, onCompar
         </div>
       </div>
 
-      <div className="kpi-grid">
+      <div className={primary ? "kpi-grid has-primary" : "kpi-grid"}>
+        {primary && <KpiCard title="Primary detector alerts" rawValue={primary.alerts} icon={ShieldAlert}
+          subtitle={primary.unscored != null ? `${primary.unscored.toLocaleString()} unscored of ${total.toLocaleString()} flows` : "Scoring coverage unavailable"}
+          tone={primary.alerts > 0 ? "danger" : ""} onInspect={() => onInspect("primary")} />}
         <KpiCard title="Known attack classes" rawValue={signals.known} icon={ShieldAlert}
           subtitle="Random Forest non-benign predictions" tone={signals.known ? "danger" : ""}
           onInspect={() => onInspect("known")} />

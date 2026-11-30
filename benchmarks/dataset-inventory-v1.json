@@ -1,0 +1,390 @@
+{
+  "schema_version": 1,
+  "inventory_version": "netraids-dataset-inventory-v1",
+  "publisher_metadata_reviewed": "2026-11-25",
+  "baseline": {
+    "deployed_forest": {
+      "artifact": "random_forest_v3.joblib",
+      "sha256": "df0a6f20e30b55d5aa88d4fe9486d268e9b3e1c0c77bd7d33fd583159a62c87d",
+      "fit_rows": 163315,
+      "evidence": "Fitted forest _n_samples from the local trusted artifact, matched to the frozen RC1 model SHA-256. This refit does not have full capture-level training receipts."
+    },
+    "phase5_fit_rows": 93323,
+    "legacy_forest_fit_rows": 2264432,
+    "legacy_cleaned_csv": {
+      "file": "data/processed/cicids2017_cleaned.csv",
+      "rows": 2830540,
+      "size_bytes": 1548296380,
+      "sha256": "a92fcb2e48f33e1ec2e33959b21f57f5f5ed920dcfa5db7f9f45e427c8e948c8"
+    },
+    "target": {
+      "min_multiplier": 5,
+      "max_multiplier": 6,
+      "min_training_rows": 816575,
+      "max_training_rows": 979890
+    }
+  },
+  "datasets": [
+    {
+      "id": "cic-ids2017-generated-flows",
+      "name": "CIC-IDS2017",
+      "publisher": "Canadian Institute for Cybersecurity, University of New Brunswick",
+      "role": "development",
+      "recording_families": [
+        "cic-ids2017"
+      ],
+      "version": "Original 2017 captures, publisher GeneratedLabelledFlows flow CSVs",
+      "population": {
+        "count": 3119345,
+        "unit": "CSV records",
+        "basis": "Measured across eight local raw CSVs before cleaning or deduplication. The cleaned local pool has 2,830,540 records."
+      },
+      "acquisition": {
+        "url": "https://www.unb.ca/cic/datasets/ids-2017.html",
+        "variant": "Use GeneratedLabelledFlows.zip via the publisher form. The local eight-file set is present. Verify acquisition hashes and representation against the exact exporter release."
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://www.unb.ca/cic/datasets/",
+        "summary": "CIC permits redistribution with the dataset and listed paper citations."
+      },
+      "citation": "https://doi.org/10.5220/0006639801080116",
+      "schema": "CICFlowMeter flow CSV with per-row labels. The existing full-flow and 80-feature sample versions carry different metadata.",
+      "grouping": "Retain source file and original capture day. Monday to Friday are five recording days. The ML-only export, corrected derivatives, and Phase 5 benchmark sample share this recording family.",
+      "decision": "Keep as the historical training anchor. Measure label exclusions and normalized duplicates. Use distinct recording groups for calibration and any internal testing."
+    },
+    {
+      "id": "cse-cic-ids2018-aws-flow-csv",
+      "name": "CSE-CIC-IDS2018",
+      "publisher": "Communications Security Establishment and Canadian Institute for Cybersecurity",
+      "role": "development",
+      "recording_families": [
+        "cse-cic-ids2018"
+      ],
+      "version": "AWS processed CICFlowMeter CSV objects listed on 2026-11-25",
+      "population": {
+        "count": 16233002,
+        "unit": "CSV records",
+        "basis": "Published pre-cleaning count from the ten files. Eligible and deduplicated counts depend on the NetraIDS contract.",
+        "source": "https://doi.org/10.3390/s23042171"
+      },
+      "acquisition": {
+        "url": "https://registry.opendata.aws/cse-cic-ids2018/",
+        "variant": "Anonymous S3 access to the Processed Traffic Data for ML Algorithms prefix. The object list and byte sizes were checked without downloading CSV bodies.",
+        "s3_prefix": "s3://cse-cic-ids2018/Processed Traffic Data for ML Algorithms/",
+        "region": "ca-central-1",
+        "listed_total_bytes": 6886649507,
+        "objects": [
+          {
+            "filename": "Friday-02-03-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 352368373
+          },
+          {
+            "filename": "Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 333723605
+          },
+          {
+            "filename": "Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 382840456
+          },
+          {
+            "filename": "Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 4054925350
+          },
+          {
+            "filename": "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 107842858
+          },
+          {
+            "filename": "Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 375945899
+          },
+          {
+            "filename": "Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 382636202
+          },
+          {
+            "filename": "Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 358223333
+          },
+          {
+            "filename": "Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 328893673
+          },
+          {
+            "filename": "Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+            "size_bytes": 209249758
+          }
+        ]
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://www.unb.ca/cic/datasets/ids-2018.html",
+        "summary": "Redistribution requires the dataset citation and the AWS Open Data Registry link."
+      },
+      "citation": "https://registry.opendata.aws/cse-cic-ids2018/",
+      "schema": "CICFlowMeter v3. Screen feature aliases, nonfinite rates, repeated headers, label spelling and inconsistent endpoint metadata by file.",
+      "grouping": "Group by capture day and retain original daily file provenance. Corrected and NetFlow re-exports share the same recording family.",
+      "decision": "First expansion candidate for the full-feature track. Separate days before choosing row budgets. Shared CIC methodology limits inference about transfer to an unrelated environment."
+    },
+    {
+      "id": "cic-unsw-nb15-augmented",
+      "name": "CIC-UNSW-NB15 Augmented",
+      "publisher": "Canadian Institute for Cybersecurity, derived from UNSW Canberra recordings",
+      "role": "development",
+      "recording_families": [
+        "unsw-nb15"
+      ],
+      "version": "2024 CICFlowMeter re-extraction, published Data.csv and Label.csv sample",
+      "population": {
+        "count": 447915,
+        "unit": "sampled flow rows",
+        "basis": "Sum of the publisher's CIC-UNSW-NB15 column. The unsampled CICFlowMeter_out.csv contains an overlapping population."
+      },
+      "acquisition": {
+        "url": "https://www.unb.ca/cic/datasets/cic-unsw-nb15.html",
+        "variant": "Use Data.csv, Label.csv and Readme.txt together from the official dataset form. Fetch CICFlowMeter_out.csv for metadata investigation only if needed."
+      },
+      "reuse": {
+        "status": "unclear",
+        "url": "https://research.unsw.edu.au/projects/unsw-nb15-dataset",
+        "summary": "The parent dataset has academic-use terms and requires approval for commercial use. Confirm terms for the exact derivative before redistributing bytes."
+      },
+      "citation": "https://www.unb.ca/cic/datasets/cic-unsw-nb15.html#citation",
+      "schema": "CICFlowMeter features with separately stored sample labels. Publisher ground truth uses endpoint and time matching. Unmatched flows can be assigned benign by the publisher.",
+      "grouping": "Original UNSW-NB15, augmented CSVs, and NetFlow variants share capture lineage. Confirm origin capture IDs and row-to-label alignment before admission.",
+      "decision": "Second expansion candidate for source diversity. Use it only after both the label join and recording boundaries can be verified."
+    },
+    {
+      "id": "cic-ddos2019-original-flow-csv",
+      "name": "CIC-DDoS2019",
+      "publisher": "Canadian Institute for Cybersecurity, University of New Brunswick",
+      "role": "development",
+      "recording_families": [
+        "cic-ddos2019"
+      ],
+      "version": "Original CICFlowMeter CSV release for January 12 and March 11",
+      "population": {
+        "count": 70427637,
+        "unit": "CSV records",
+        "basis": "Published recount of 50,063,112 January and 20,364,525 March records before NetraIDS filtering. Each day includes fewer than 57,000 benign rows.",
+        "source": "https://doi.org/10.1049/2024/1056705"
+      },
+      "acquisition": {
+        "url": "https://www.unb.ca/cic/datasets/ddos-2019.html",
+        "variant": "Use the publisher form and select processed CSV files for the two documented recording days."
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://www.unb.ca/cic/datasets/ddos-2019.html",
+        "summary": "Redistribution requires citation of the dataset and its listed paper."
+      },
+      "citation": "https://doi.org/10.1109/CCST.2019.8888419",
+      "schema": "CICFlowMeter CSV. Inspect raw class labels and exclude identifiers and source-specific auxiliary fields such as SimilarHTTP and Inbound from model features.",
+      "grouping": "Preserve the native January and March groups. The bundled UDPLag sample is a derivative of one original capture and must be resolved to its recording family before splitting.",
+      "decision": "Optional development supplement for underrepresented classes. Cap its contribution through the later training budget. Its class skew and two recording days limit calibration and transfer claims."
+    },
+    {
+      "id": "trust-lab-v0",
+      "name": "TRUST Lab",
+      "publisher": "Universidad Politécnica de Cartagena",
+      "role": "reserved_test",
+      "recording_families": [
+        "upct-trust-lab"
+      ],
+      "version": "Official dataset version 0, DOI 10.82432/10317/21203",
+      "population": {
+        "count": 4600000,
+        "unit": "approximate bidirectional flows",
+        "basis": "Publisher estimate across 16 single-class CSVs.",
+        "source": "https://doi.org/10.3389/fcomp.2026.1803271"
+      },
+      "acquisition": {
+        "url": "https://portalinvestigacion.upct.es/documentos/69821f20df011a1efbe63b28?lang=en_US",
+        "variant": "Follow the repository link from the institutional record to the 16 published CSVs. Reserve the entire testbed for confirmation."
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "summary": "The dataset version is marked CC BY 4.0 on the institutional record."
+      },
+      "citation": "https://doi.org/10.3389/fcomp.2026.1803271",
+      "schema": "CICFlowMeter v4 bidirectional flows. Verify header and physical-unit parity and whether recording IDs can support grouped inference.",
+      "grouping": "Single-class CSVs describe campaigns. Verify original sessions before treating campaign files as independent captures.",
+      "decision": "Primary independent full-feature test candidate. Reserve all of its data and derivatives from fitting, tuning, and promotion decisions made before the confirmatory run. Scope behavioral claims to evidence the release supplies."
+    },
+    {
+      "id": "hikari-2021-v1.3.5",
+      "name": "HIKARI-2021",
+      "publisher": "Keio University research team",
+      "role": "reserved_test",
+      "recording_families": [
+        "keio-hikari-2021"
+      ],
+      "version": "Zenodo record 5199540, version 1.3.5",
+      "population": {
+        "count": 555278,
+        "unit": "published flow rows",
+        "basis": "Original paper's complete population before treating background coverage separately.",
+        "source": "https://doi.org/10.3390/app11177868"
+      },
+      "acquisition": {
+        "url": "https://zenodo.org/records/5199540",
+        "variant": "Select ALLFLOWMETER_HIKARI2021.csv.zip, listed at 68.4 MB with publisher MD5 d7d9e277fe4a66cb00764d7f91a810dd. Use the version-specific record."
+      },
+      "reuse": {
+        "status": "unclear",
+        "url": "https://zenodo.org/records/5199540",
+        "summary": "The archive is publicly accessible. Keep the raw bytes local until the terms for this specific version are confirmed."
+      },
+      "citation": "https://doi.org/10.3390/app11177868",
+      "schema": "Zeek-derived flow features. Distinguish publisher background from explicitly generated benign traffic in metrics.",
+      "grouping": "Recover session lineage from the original record and documented intervals. Treat the merged CSV as one population if independent groups cannot be recovered.",
+      "decision": "Reserve as an alternate external source for a separately trained shared-feature model. Its available fields do not satisfy the deployed CIC contract."
+    },
+    {
+      "id": "ctu-13-bidirectional",
+      "name": "CTU-13",
+      "publisher": "Stratosphere Laboratory, Czech Technical University",
+      "role": "reserved_test",
+      "recording_families": [
+        "ctu-13"
+      ],
+      "version": "Official 2011 scenarios, per-scenario labeled bidirectional Argus flows",
+      "population": {
+        "count": 13,
+        "unit": "recording scenarios",
+        "basis": "Publisher scenario inventory. Confirmed binary label counts depend on excluding Background."
+      },
+      "acquisition": {
+        "url": "https://www.stratosphereips.org/datasets-ctu13",
+        "variant": "Follow the scenario directories to detailed-bidirectional-flow-labels and select .binetflow files."
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://www.stratosphereips.org/datasets-overview",
+        "summary": "The laboratory applies CC BY to its datasets. Cite the original dataset and paper."
+      },
+      "citation": "https://doi.org/10.1016/j.cose.2014.05.011",
+      "schema": "Argus flows with timing, endpoints, aggregate packet and byte counters and scenario labels. Treat Background as unknown.",
+      "grouping": "Retain scenario and campaign lineage. The extended release and the original Argus flows share recordings.",
+      "decision": "Reserve for a shared-feature sensitivity study. It supports grouped scenarios with limited feature coverage."
+    },
+    {
+      "id": "aseados-sdn-iot-publisher-2025-10-15",
+      "name": "ASEADOS-SDN-IoT",
+      "publisher": "University College Dublin research team",
+      "role": "regression",
+      "recording_families": [
+        "aseados-sdn-iot"
+      ],
+      "version": "Pinned RC1 publisher CSV dated 2025-10-15",
+      "population": {
+        "count": 457044,
+        "unit": "labeled flow rows",
+        "basis": "Verified by the frozen RC1 and Phase 13 complete-corpus runs."
+      },
+      "acquisition": {
+        "url": "https://aseados.ucd-cs.ie/datasets/SDN-IoT/ASEADOS_SDN_IoT.csv",
+        "variant": "Use the publisher CSV and verify size and SHA-256 against the independent release manifest."
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt",
+        "summary": "Publisher specifies CC BY 4.0 and requests citation of the paper."
+      },
+      "citation": "https://doi.org/10.1016/j.iot.2026.101891",
+      "schema": "CICFlowMeter CSV mapped to binary attack versus benign by the RC1 protocol.",
+      "grouping": "The merged CSV lacks an original capture identifier.",
+      "decision": "Use for historical regression. It has already been scored during development and does not qualify as a new confirmatory test."
+    },
+    {
+      "id": "nf-uq-nids-v2",
+      "name": "NF-UQ-NIDS-v2",
+      "publisher": "University of Queensland",
+      "role": "deferred",
+      "recording_families": [
+        "unsw-nb15",
+        "ton-iot",
+        "bot-iot",
+        "cse-cic-ids2018"
+      ],
+      "version": "UQ NetFlow v2 combined release, DOI 10.48610/631a24a",
+      "population": {
+        "count": 75987976,
+        "unit": "flow rows",
+        "basis": "Publisher combined NetFlow v2 population before selecting origin groups."
+      },
+      "acquisition": {
+        "url": "https://researchdata.edu.au/nf-uq-nids-v2/3370545",
+        "variant": "Follow the UQ repository record for the combined CSV. Inspect source IDs to exclude held-out testbed derivatives."
+      },
+      "reuse": {
+        "status": "unclear",
+        "url": "https://researchdata.edu.au/nf-uq-nids-v2/3370545",
+        "summary": "Recheck exact deposit terms and originating dataset conditions before redistributing."
+      },
+      "citation": "https://staff.itee.uq.edu.au/marius/NIDS_datasets/",
+      "schema": "43 NetFlow features with harmonized labels and a dataset origin field. Absolute capture time is unavailable in v2.",
+      "grouping": "Four source families. Its UNSW and CSE-CIC components overlap the recommended CIC-format development sources in recording lineage.",
+      "decision": "Defer to a separate NetFlow study. Volume and shared field names do not justify mixing this representation with its parent captures."
+    },
+    {
+      "id": "cic-ton-iot-uq",
+      "name": "CIC-ToN-IoT",
+      "publisher": "University of Queensland, derived from UNSW Canberra recordings",
+      "role": "deferred",
+      "recording_families": [
+        "ton-iot"
+      ],
+      "version": "UQ CICFlowMeter repository record, DOI 10.48610/f6884ce",
+      "population": {
+        "count": null,
+        "unit": "flow rows",
+        "basis": "Publisher records give incompatible counts for the same repository deposit. Resolve by measuring the exact versioned archive."
+      },
+      "acquisition": {
+        "url": "https://researchdata.edu.au/cic-ton-iot/3370539",
+        "variant": "Follow the UQ repository record for the CIC-format deposit."
+      },
+      "reuse": {
+        "status": "unclear",
+        "url": "https://researchdata.edu.au/cic-ton-iot/3370539",
+        "summary": "Academic use with citation is specified. Verify redistribution separately and check the terms for the originating dataset."
+      },
+      "citation": "https://staff.itee.uq.edu.au/marius/NIDS_datasets/",
+      "schema": "CICFlowMeter re-encoding. Verify exact headers, units, labels and feature compatibility from the selected artifact.",
+      "grouping": "Original ToN-IoT, CIC-ToN-IoT and all NetFlow derivatives belong to one capture family.",
+      "decision": "Defer pending reconciliation of conflicting metadata and verification of capture-level boundaries."
+    },
+    {
+      "id": "cic-iot-2023",
+      "name": "CICIoT2023",
+      "publisher": "Canadian Institute for Cybersecurity, University of New Brunswick",
+      "role": "deferred",
+      "recording_families": [
+        "cic-iot-2023"
+      ],
+      "version": "Released packet-feature CSVs from the 2023 study",
+      "population": {
+        "count": 46686579,
+        "unit": "packet-window rows",
+        "basis": "Independent recount of window tuples. The source uses class-dependent packet aggregation.",
+        "source": "https://doi.org/10.3390/informatics11020032"
+      },
+      "acquisition": {
+        "url": "https://www.unb.ca/cic/datasets/iotdataset-2023.html",
+        "variant": "Official publisher portal, processed CSV representation."
+      },
+      "reuse": {
+        "status": "attribution",
+        "url": "https://www.unb.ca/cic/datasets/",
+        "summary": "CIC permits redistribution with the dataset and listed paper citations."
+      },
+      "citation": "https://doi.org/10.3390/s23135941",
+      "schema": "Packet-window features. Aggregation size varies by class in the published pipeline and may encode ground truth.",
+      "grouping": "Window partitions and raw captures require separate lineage. Validate the recording boundary before considering a different extraction protocol.",
+      "decision": "Defer. Do not count packet windows toward the pooled bidirectional-flow training target."
+    }
+  ]
+}

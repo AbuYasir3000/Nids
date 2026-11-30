@@ -14,6 +14,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOME=/var/lib/netra \
     NETRA_FRONTEND_DIR=/app/frontend/dist \
     NETRA_RESULTS_DIR=/var/lib/netra/results \
+    NETRA_RESEARCH_CANDIDATES_DIR=/app/models/phase17-candidates \
     NETRA_MODEL_LIFECYCLE_STATE=/var/lib/netra/lifecycle-v1.json
 
 WORKDIR /app
@@ -28,6 +29,7 @@ RUN groupadd --gid 10001 netra \
 COPY api.py ./
 COPY src/ ./src/
 COPY benchmarks/capture-drift-v1.json ./benchmarks/
+COPY benchmarks/shared-flow-contract-v1.json benchmarks/model-candidates-v1.reference.json benchmarks/evaluation-protocol-v1.json benchmarks/calibration-selection-v1.reference.json benchmarks/phase19-evaluation-v1.reference.json ./benchmarks/
 COPY --from=frontend /build/dist/ ./frontend/dist/
 
 USER netra

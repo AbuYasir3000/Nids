@@ -24,11 +24,13 @@ _SIGNAL_BITS = {
     "target": 32,
     "disagreement": 64,
     "agreement": 128,
+    "primary": 256,
 }
 _SIGNAL_BITS["behavioral"] = (
     _SIGNAL_BITS["source"] | _SIGNAL_BITS["multiport"] | _SIGNAL_BITS["target"]
 )
 FLOW_SIGNALS = ("all", *_SIGNAL_BITS)
+_LEGACY_MODEL_SIGNALS = ("known", "binary", "anomaly")
 SEARCH_FIELDS = (
     "flow_number", "flow_identifier", "flow_id", "source_ip", "destination_ip",
     "source_port", "destination_port", "protocol", "timestamp", "predicted_class",
@@ -180,12 +182,18 @@ def store_evidence(
         "disagreement": disagreement,
         "agreement": disagreement.eq(False),
     }
+    primary_active = "is_primary_model_alert" in results.columns
+    if primary_active:
+        flags["primary"] = _bool_column(results, "is_primary_model_alert")
+    counted_signals = (*_LEGACY_MODEL_SIGNALS, "primary") if primary_active else _LEGACY_MODEL_SIGNALS
     signal_counts = {
-        name: int(flags[name].fillna(False).sum()) for name in ("known", "binary", "anomaly")
+        name: int(flags[name].fillna(False).sum()) for name in counted_signals
     }
-    masks = np.zeros(len(results), dtype=np.uint8)
+    masks = np.zeros(len(results), dtype=np.uint16)
     for signal, values in flags.items():
-        masks |= values.fillna(False).to_numpy(dtype=np.uint8) * _SIGNAL_BITS[signal]
+        masks |= values.fillna(False).to_numpy(dtype=np.uint16) * _SIGNAL_BITS[signal]
+    model_alerts = ("primary",) if primary_active else _LEGACY_MODEL_SIGNALS
+    alert_bits = _SIGNAL_BITS["behavioral"] | sum(_SIGNAL_BITS[signal] for signal in model_alerts)
 
     event_keys = {"source": {}, "target": {}}
     events = list(_event_records(source_events, target_events))
@@ -225,7 +233,7 @@ def store_evidence(
         db.execute("CREATE INDEX event_timeline ON events(sort_time, event_id)")
         incidents, memberships = correlate_incidents(context, flags, events, checkpoint=checkpoint)
         store_incidents(db, incidents, memberships, checkpoint=checkpoint)
-        replay = store_replay(db, context, masks, checkpoint=checkpoint)
+        replay = store_replay(db, context, masks, alert_bits=alert_bits, checkpoint=checkpoint)
 
     binary_threshold = getattr(detector, "generalized_threshold", None)
     thresholds = (

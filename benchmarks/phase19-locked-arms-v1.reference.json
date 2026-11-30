@@ -1,0 +1,351 @@
+{
+  "arms": {
+    "pooled_450k": {
+      "artifact": {
+        "filename": "pooled_450k.joblib",
+        "sha256": "125b138c51ba27b64829acbb9434b66abc04bc5de5a4ed494d8d5760b07fc2d9",
+        "size_bytes": 1535724
+      },
+      "calibration_score_sha256": "be48b5e865644321027dcf6f12f4ce3b214d65862da1fa62852855c872b4668c",
+      "cutoff": {
+        "boundary_benign_ties": 813,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.8192224670343556
+      },
+      "fit": {
+        "decision_rule": {
+          "comparison": ">=",
+          "source": "fixed_reference",
+          "threshold": 0.5
+        },
+        "estimator": "RandomForestClassifier",
+        "fit_rows": 450000,
+        "fit_targets": {
+          "attack": 81000,
+          "benign": 369000
+        },
+        "parameters": {
+          "bootstrap": true,
+          "ccp_alpha": 0.0,
+          "class_weight": "balanced_subsample",
+          "criterion": "gini",
+          "max_depth": 14,
+          "max_features": "sqrt",
+          "max_leaf_nodes": null,
+          "max_samples": 0.25,
+          "min_impurity_decrease": 0.0,
+          "min_samples_leaf": 64,
+          "min_samples_split": 2,
+          "min_weight_fraction_leaf": 0.0,
+          "monotonic_cst": null,
+          "n_estimators": 48,
+          "n_jobs": 1,
+          "oob_score": false,
+          "random_state": 409,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "preprocessing": {
+          "fit_split": "train",
+          "missing_values": "imputed",
+          "steps": [
+            {
+              "kind": "median_imputation",
+              "statistics": [
+                211922.0,
+                3.0,
+                2.0,
+                104.0,
+                250.0,
+                25.670563244510102,
+                1660.4048966770793
+              ]
+            }
+          ]
+        }
+      },
+      "resources": {
+        "fit_seconds": 4.749778207857162,
+        "process_peak_rss_bytes": 654753792
+      },
+      "training": {
+        "by_source_and_label": {
+          "cic-ids2017-generated-flows": {
+            "BENIGN": 311500,
+            "DoS GoldenEye": 3330,
+            "DoS Hulk": 54406,
+            "DoS Slowhttptest": 1670,
+            "DoS Slowloris": 1627,
+            "FTP Brute Force": 1445,
+            "Heartbleed": 3,
+            "SSH Brute Force": 1019
+          },
+          "cse-cic-ids2018-aws-flow-csv": {
+            "BENIGN": 57500,
+            "Infiltration": 17500
+          }
+        },
+        "parent_training_sha256": "213cc357e7d2868c87b7db5247d3018d231755c44f8a2d6a02c5cd39acadce67",
+        "rows": 450000,
+        "selected_parent_rows_sha256": "846f32713a9d0b10f29a80805ebbfdb6ff8a587142a9da0a796333f9e377ac7b"
+      }
+    },
+    "pooled_900k": {
+      "artifact": {
+        "filename": "random_forest.joblib",
+        "reload_fixture_rows": 2048,
+        "sha256": "178616b9844dfb5e5199ea653076387ffe2d550ad912c6de559d5c976efac246",
+        "size_bytes": 2294181
+      },
+      "calibration_score_sha256": "b001ba76c052bb307c1c50dd53f7282d39a4d0dfe1858dc3933d906be0ae2e61",
+      "cutoff": {
+        "boundary_benign_ties": 97,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.8497901459037028
+      },
+      "fit": {
+        "fit_rows": 900000,
+        "fit_targets": {
+          "attack": 162000,
+          "benign": 738000
+        },
+        "parameters": {
+          "bootstrap": true,
+          "ccp_alpha": 0.0,
+          "class_weight": "balanced_subsample",
+          "criterion": "gini",
+          "max_depth": 14,
+          "max_features": "sqrt",
+          "max_leaf_nodes": null,
+          "max_samples": 0.25,
+          "min_impurity_decrease": 0.0,
+          "min_samples_leaf": 64,
+          "min_samples_split": 2,
+          "min_weight_fraction_leaf": 0.0,
+          "monotonic_cst": null,
+          "n_estimators": 48,
+          "n_jobs": 1,
+          "oob_score": false,
+          "random_state": 409,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "preprocessing": {
+          "fit_split": "train",
+          "missing_values": "imputed",
+          "steps": [
+            {
+              "kind": "median_imputation",
+              "statistics": [
+                213225.5,
+                3.0,
+                2.0,
+                104.0,
+                250.0,
+                25.659283208979467,
+                1650.0156755789799
+              ]
+            }
+          ]
+        }
+      },
+      "resources": {
+        "calibration_score_seconds": 0.6558834579773247,
+        "fit_seconds": 10.633607332827523,
+        "process_peak_rss_bytes_through_candidate": 754794496
+      },
+      "training": {
+        "by_source_and_label": {
+          "cic-ids2017-generated-flows": {
+            "BENIGN": 623000,
+            "DoS GoldenEye": 6707,
+            "DoS Hulk": 108835,
+            "DoS Slowhttptest": 3404,
+            "DoS Slowloris": 3199,
+            "FTP Brute Force": 2773,
+            "Heartbleed": 8,
+            "SSH Brute Force": 2074
+          },
+          "cse-cic-ids2018-aws-flow-csv": {
+            "BENIGN": 115000,
+            "Infiltration": 35000
+          }
+        },
+        "filename": "train.csv",
+        "rows": 900000,
+        "sha256": "213cc357e7d2868c87b7db5247d3018d231755c44f8a2d6a02c5cd39acadce67",
+        "size_bytes": 186250870
+      }
+    },
+    "single_900k": {
+      "artifact": {
+        "filename": "single_900k.joblib",
+        "sha256": "4a3b0da6a6bc532d018567ee0deeaa804f464c57de26d3742cbca320edca41c1",
+        "size_bytes": 725346
+      },
+      "calibration_score_sha256": "0a79b3ac1f4dbf0a1671cc1bec4b701221927948b03c16a47747757e2f37a19a",
+      "cutoff": {
+        "boundary_benign_ties": 118,
+        "comparison": ">",
+        "false_alert_budget": 456,
+        "threshold": 0.797984810696891
+      },
+      "fit": {
+        "decision_rule": {
+          "comparison": ">=",
+          "source": "fixed_reference",
+          "threshold": 0.5
+        },
+        "estimator": "RandomForestClassifier",
+        "fit_rows": 900000,
+        "fit_targets": {
+          "attack": 162000,
+          "benign": 738000
+        },
+        "parameters": {
+          "bootstrap": true,
+          "ccp_alpha": 0.0,
+          "class_weight": "balanced_subsample",
+          "criterion": "gini",
+          "max_depth": 14,
+          "max_features": "sqrt",
+          "max_leaf_nodes": null,
+          "max_samples": 0.25,
+          "min_impurity_decrease": 0.0,
+          "min_samples_leaf": 64,
+          "min_samples_split": 2,
+          "min_weight_fraction_leaf": 0.0,
+          "monotonic_cst": null,
+          "n_estimators": 48,
+          "n_jobs": 1,
+          "oob_score": false,
+          "random_state": 409,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "preprocessing": {
+          "fit_split": "train",
+          "missing_values": "imputed",
+          "steps": [
+            {
+              "kind": "median_imputation",
+              "statistics": [
+                218791.5,
+                3.0,
+                2.0,
+                120.0,
+                270.0,
+                25.53343603448716,
+                1496.0004884899554
+              ]
+            }
+          ]
+        }
+      },
+      "resources": {
+        "fit_seconds": 8.841481124982238,
+        "process_peak_rss_bytes": 854278144
+      },
+      "training": {
+        "by_source_and_label": {
+          "cic-ids2017-generated-flows": {
+            "BENIGN": 738000,
+            "DoS GoldenEye": 8544,
+            "DoS Hulk": 138866,
+            "DoS Slowhttptest": 4334,
+            "DoS Slowloris": 4052,
+            "FTP Brute Force": 3546,
+            "Heartbleed": 10,
+            "SSH Brute Force": 2648
+          }
+        },
+        "candidate_rows_after_deduplication": 1136348,
+        "feature_vectors_with_both_binary_targets": 1312,
+        "filename": "train.csv",
+        "native_record_audit": {
+          "conflicting_native_rows": 0,
+          "repeated_same_label_rows": 55
+        },
+        "rows": 900000,
+        "sha256": "c080578f268330e9dee4456bbec7814173a7cd61a1012abe832d7fce12a7b6ec",
+        "size_bytes": 182827549,
+        "sources": [
+          {
+            "capture_group": "cic-ids2017/2017-07-03",
+            "capture_id": "Monday-WorkingHours.pcap_ISCX.csv",
+            "dataset_id": "cic-ids2017-generated-flows",
+            "has_both_endpoint_columns": true,
+            "sha256": "96f26aea87d513073769b48ce204c2921791149e1c6225f7db65a3fed7973820",
+            "size_bytes": 268649908
+          },
+          {
+            "capture_group": "cic-ids2017/2017-07-04",
+            "capture_id": "Tuesday-WorkingHours.pcap_ISCX.csv",
+            "dataset_id": "cic-ids2017-generated-flows",
+            "has_both_endpoint_columns": true,
+            "sha256": "ae9c88e10c41a8eb1ff454ae98bc513454925097d0b0b57180f94e79de445815",
+            "size_bytes": 174696560
+          },
+          {
+            "capture_group": "cic-ids2017/2017-07-05",
+            "capture_id": "Wednesday-workingHours.pcap_ISCX.csv",
+            "dataset_id": "cic-ids2017-generated-flows",
+            "has_both_endpoint_columns": true,
+            "sha256": "ed538e85b84181e8897dedb3d37d365982f44b27eccd67c477581a8b65f3d170",
+            "size_bytes": 285642925
+          }
+        ],
+        "training_recording_groups": [
+          "cic-ids2017/2017-07-03",
+          "cic-ids2017/2017-07-04",
+          "cic-ids2017/2017-07-05"
+        ]
+      }
+    }
+  },
+  "experiment_plan_sha256": "b8a7c84198ccf67ff22886d557af74a5f7855eb887df08c8ef05a637f6d8a5a2",
+  "feature_columns": [
+    "flow_duration_us",
+    "forward_packets",
+    "backward_packets",
+    "forward_payload_bytes",
+    "backward_payload_bytes",
+    "packets_per_second",
+    "payload_bytes_per_second"
+  ],
+  "fit_partitions": [
+    "train"
+  ],
+  "protocol_sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5",
+  "runtime": {
+    "apple_accelerate_environment_limit": "1",
+    "architecture": "arm64",
+    "detected_threadpools": [
+      {
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "user_api": "openmp",
+        "version": null
+      }
+    ],
+    "loky_environment_cpu_limit": "1",
+    "os": "Darwin",
+    "packages": {
+      "joblib": "1.6.0",
+      "numpy": "2.5.0",
+      "pandas": "3.1.1",
+      "scikit-learn": "1.9.1",
+      "scipy": "1.18.1",
+      "threadpoolctl": "3.7.0"
+    },
+    "python": "3.13.3",
+    "requested_thread_limit": 1
+  },
+  "schema_version": 1,
+  "seed": 409,
+  "selection_sha256": "517d9242e2554fa95547cda6cfb9696aaae9a76d82e203197bd41817fdb42911",
+  "threshold_partition": "calibration",
+  "version": "netraids-phase19-locked-arms-v1"
+}

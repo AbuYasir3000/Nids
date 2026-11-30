@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "version": "netraids-phase19-experiments-v1",
+  "registered_at": "2026-11-29T11:36:20+05:30",
+  "evaluation_protocol_sha256": "20c44228ba690c3a9ea894de165d6534bc2faf97c6056c7aba400be1f5c1e0a5",
+  "calibration_selection_sha256": "517d9242e2554fa95547cda6cfb9696aaae9a76d82e203197bd41817fdb42911",
+  "corpus_plan_sha256": "092e99042a77bcf95884b7f7093e583aba3838b95869bcfc4a1cd0f5bbec003e",
+  "architecture": "random_forest",
+  "architecture_rationale": "Use the fixed Phase 17 supervised Random Forest architecture because the deployed legacy reference is a Random Forest and supervised training can match both binary class counts. This diagnostic contrast does not nominate a detector.",
+  "selection_seed": "netraids-corpus-v1/900000",
+  "arms": {
+    "single_900k": {"cic-ids2017-generated-flows": {"benign": 738000, "attack": 162000}},
+    "pooled_450k": {
+      "cic-ids2017-generated-flows": {"benign": 311500, "attack": 63500},
+      "cse-cic-ids2018-aws-flow-csv": {"benign": 57500, "attack": 17500}
+    },
+    "pooled_900k": {
+      "cic-ids2017-generated-flows": {"benign": 623000, "attack": 127000},
+      "cse-cic-ids2018-aws-flow-csv": {"benign": 115000, "attack": 35000}
+    }
+  },
+  "contrasts": {
+    "matched_size": {"candidate": "pooled_900k", "comparator": "single_900k"},
+    "within_mixture_scaling": {"candidate": "pooled_900k", "comparator": "pooled_450k"}
+  }
+}

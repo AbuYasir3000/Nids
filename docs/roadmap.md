@@ -1,6 +1,6 @@
 # NetraIDS phase history and roadmap
 
-Use the phase history to trace a regression to the feature, code, and check that introduced it. Phases 1–12 record the implemented work through NetraIDS 2.2.0 RC1. The current checkout includes the completed Phase 13. Phases 14–23 are planned. The research record holds the manuscript, the evidence behind its claims, and the measurements to add as each phase closes. [Operator guide](operator-guide.md) · [Pre-Phase 13 audit](../reports/repository_audit_2026-11-24.md#phase-by-phase-review-map) · [Research record](../research/README.md)
+Use the phase history to trace a regression to the feature, code, and check that introduced it. Phases 1–12 record the implemented work through NetraIDS 2.2.0 RC1. The Phase 23 snapshot freezes the Phase 20 serving workflow, Phase 21 comparison workspace, Phase 22 frontend motion, and the research results. Independent confirmation remains inconclusive and promotion is pending. [Phase 23 snapshot](../release/phase23/README.md) · [Operator guide](operator-guide.md) · [Research record](../research/README.md)
 
 ## Phases 1–12 implementation history
 
@@ -32,63 +32,63 @@ Use a labeled compatible CSV to investigate measured accuracy and a PCAP to inve
 
 ### Phase 14 — Multi-dataset inventory
 
-Research publisher-hosted datasets and catalog versions, citations, reuse and redistribution terms, testbed and capture families, flow schema, label quality, and acquisition size. Measure the current corpus baseline used for the expansion target. Screen for compatible data and reserve independent capture families for the final evaluation.
+**Complete.** Cataloged 11 dataset variants with publisher sources, acquisition paths, reuse terms, schema and label risks, population estimates, and capture lineage. CSE-CIC-IDS2018 is the first expansion candidate. TRUST Lab is reserved for the primary independent evaluation, pending contract and session-provenance checks. ASEADOS-SDN-IoT remains the pinned regression dataset.
 
-**Done when** each shortlisted source has a verified publisher record, a reproducible acquisition path, an inclusion decision with reasons, and an estimated usable population. Record which datasets can be shared with the paper’s artifact package.
+**Evidence.** The deployed RC1 forest fit 163,315 flows, giving a target of 816,575–979,890 eligible training flows after validation, deduplication, and splitting. Verified AWS listing metadata for ten processed CSE-CIC-IDS2018 objects. Phase 15 qualifies the file contents and feature contract. Phase 16 measures the eligible training population. [Dataset inventory](dataset-inventory.md) · [Inventory verifier](../src/dataset_inventory.py) · [Research ledger](../research/README.md#evidence-ledger)
 
 ### Phase 15 — Shared feature and label contract
 
-Build source-specific adapters for an agreed set of flow features. Define extraction semantics, units, timestamps, label mapping, missing values, and exclusions. Retain dataset and capture IDs so every accepted row can be traced to its source. Keep exporter differences visible in the parity report.
+**Complete.** Versioned a shared seven-feature training contract and implemented CIC-IDS2017 and CSE-CIC-IDS2018 adapters. Both emit a uniform feature order, source-specific labels, capture-day grouping, and row-level provenance. Each source report includes its fingerprint, accepted classes, exclusions, and timestamp coverage.
 
-**Done when** a versioned contract and parity fixtures demonstrate compatible semantics, and each adapter reports accepted and excluded row counts by reason and label.
+**Evidence.** Verified synthetic parity, audited eight local CIC-IDS2017 CSVs and one official CSE-CIC-IDS2018 file, and recorded 3,152,883 structurally eligible rows before deduplication and splitting. The other source candidates retain their Phase 14 status until their data is qualified. [Shared flow contract](shared-flow-contract.md) · [Source reports](../benchmarks/shared-flow-contract-v1.reference.json) · [Parity fixtures](../tests/test_training_flow_contract.py)
 
 ### Phase 16 — Versioned training corpus and splits
 
-Assemble the pooled corpus with streaming processing and duplicate detection. Group captures and derivative recordings before assigning train, calibration, and test partitions. Aim for **5–6× the eligible training rows** from the agreed baseline, counted after contract validation and deduplication. Report the measured size and any shortfall explicitly.
+**Complete.** Built the pooled corpus from SHA-256-pinned inputs, assigned whole recording days to development partitions, and added training deduplication, deterministic cohort quotas, and cross-partition overlap checks. The independent families in the inventory remain sealed.
 
-**Done when** the build reproduces source digests, grouped split assignments, deduplication counts, and per-source and class totals. Confirmatory test groups are sealed before tuning.
+**Evidence.** Published 900,000 training flows from the two qualified source collections, 458,527 calibration flows, and 702,891 development-test flows. The training cohort is 5.51× the deployed baseline, with all planned quotas met. The receipt records the exact source and output digests, duplicate counts, feature overlap, and per-source classes. [Training corpus](training-corpus.md) · [Frozen split plan](../benchmarks/training-corpus-v1.json) · [Reference manifest](../benchmarks/training-corpus-v1.reference.json)
 
 ### Phase 17 — Train comparable candidates
 
-Train Random Forest, Isolation Forest, thresholded Linear Regression, Logistic Regression, a deep neural baseline, and a boosted-tree candidate. Include an always-benign baseline. Use a common eligible evaluation population with training-only transforms and document model-specific training rules, including benign training for the Isolation Forest baseline.
+**Complete.** Fitted Random Forest, benign-only Isolation Forest, thresholded Linear Regression, Logistic Regression, a neural baseline, Histogram Boosted Trees, and an always-benign baseline. Every candidate used a training-only fit and scored the same 458,527 calibration flows at a documented fixed cutoff.
 
-**Done when** every candidate has reproducible settings, a seed, fitted preprocessing, training and validation receipts, runtime and memory measurements, and an artifact fingerprint.
+**Evidence.** The receipt records corpus and code digests, seeds, preprocessing, confusion counts, artifact and score hashes, fit and scoring time, and peak process memory. The Phase 16 development test and reserved external families remain sealed. [Candidate results](model-candidates.md) · [Research receipt](../benchmarks/model-candidates-v1.reference.json)
 
 ### Phase 18 — Freeze the evaluation and selection protocol
 
-Set the maximum benign false-alert rate, minimum useful recall gain, threshold calibration rules, candidate selection and tie-break rules, and how to compute uncertainty over capture groups. Specify accuracy, precision and recall, false alerts, confusion counts, compute costs, and the treatment of sparse groups before examining sealed tests.
+**Complete.** Froze the 0.1% benign false-alert cap, 10% recall nomination floor, deterministic tie-breaks, 5-point minimum recall gain in the matched-size comparison, and paired capture-group uncertainty requirements before scoring any holdout with the new candidates.
 
-**Done when** the dated protocol captures the experiment and decision criteria. Choose thresholds and rank candidates using development and calibration data for a single confirmatory evaluation of the selected operating points.
+**Evidence.** All candidate artifacts and calibration score fingerprints were verified. The highest-ranked candidate detected 10 of 2,216 attacks at 426 false alerts among 456,311 benign flows. Zero candidates met the nomination requirements. The locked cutoffs are available for later evaluation. [Evaluation protocol](evaluation-protocol.md) · [Calibration selection receipt](../benchmarks/calibration-selection-v1.reference.json)
 
 ### Phase 19 — Run the independent and scaling experiments
 
-Score the sealed capture groups with the frozen candidates and thresholds. Compare single-source and multi-source training at the same row budget, then compare different training sizes within the same source mixture. Publish per-capture and per-testbed scores, uncertainty, failure cases, and resource costs. Include the frozen RC1 baseline where the task and population support a fair comparison.
+**Development evaluation complete.** Scored seven candidates at the Phase 18 cutoffs on 702,891 flows from July 7. Ran the 900,000-row single-source versus pooled Random Forest comparison and the 450,000 versus 900,000 pooled-size comparison. The matched-size gain was 0.916 percentage points and both full-size arms exceeded the benign false-alert cap.
 
-**Done when** the saved reports reproduce, disclose coverage and failed criteria, and show whether a candidate meets the prespecified operating requirements. A failed evaluation is recorded as a result and leaves promotion pending.
+**Independent outcome.** TRUST Lab admission remains inconclusive before scoring because exact CSV fingerprints, feature parity, and original recording membership could not be verified. The independent scoring runner is implemented and verified on synthetic recording groups. Phase 18 selected zero nominees and promotion remains pending. [Development and scaling results](phase19-evaluation.md) · [Independent scoring runner](phase19-evaluation.md#confirm-a-qualified-nominee-on-independent-data) · [External qualification](../benchmarks/phase19-external-qualification-v1.json)
 
 ### Phase 20 — Serve the qualified primary detector
 
-Package the selected model with its fitted preprocessor, documented threshold, feature contract, and provenance. Extend the current lifecycle workflow so an eligible candidate can be shadowed, promoted, and rolled back without changing the recorded identity of prior analyses.
+**Serving workflow implemented.** A verified candidate bundle contains the fitted estimator and its preprocessing, the locked comparison and cutoff, the ordered feature contract, and the frozen evidence fingerprints. The lifecycle workspace records an operator name, reason, timestamp, and before-and-after model identities. Managed captures retain the serving revision and fingerprints used at analysis time. Shadow scores include coverage, exclusions, and disagreement counts. [Serving guide](qualified-serving.md)
 
-**Done when** serving and offline inference agree on the same fixture, and the registry records who changed the model, what changed, and the reason. Promotion requires the evidence defined in Phases 18 and 19.
+**Promotion pending.** Phase 18 nominated zero candidates and Phase 19 independent admission remains inconclusive. The existing detector supplies primary findings while installed research candidates can score in shadow mode. [Evaluation protocol](evaluation-protocol.md) · [Independent outcome](phase19-evaluation.md)
 
 ### Phase 21 — Expand the model comparison workspace
 
-Show the primary detector and all benchmarked candidates, including Random Forest, Isolation Forest, Linear Regression, and Deep Learning. Let analysts compare scores on the same labeled population, inspect recall and false-alert rates alongside accuracy, and see thresholds and eligible denominators. Per-upload charts show measured accuracy where ground truth exists and prediction distributions for unlabeled captures.
+**Implemented.** Evaluation shows the deployed primary and all seven frozen research models and baseline. The development benchmark uses the saved Phase 19 results. Current Capture evaluates the same eligible rows for each model and shows ground-truth metrics where usable labels exist. Unlabeled captures show prediction counts. The charts and JSON export identify the population, model artifacts, and decision cutoffs. [Comparison workspace](model-comparison.md)
 
-**Done when** each chart and export identifies the capture or split, scored population, model fingerprint, and threshold, and the values agree with the evaluation report.
+**Verified.** The benchmark view matches the frozen 702,891-flow development evaluation. All eight model rows matched offline prediction counts and labeled confusion counts on the same 127 eligible CSV flows. The benign PCAP comparison matched offline distributions across 650 eligible flows. [Benchmark and upload tests](../tests/test_model_comparison_api.py) · [Verification details](model-comparison.md#verification)
 
 ### Phase 22 — Design and test richer frontend motion
 
-Extend the radar and pipeline story with scroll-driven transitions that visualize how a capture becomes flow evidence, incidents, and replay. Use motion to show changes in selection and time. Keep the analyst controls immediately usable with a keyboard, on touchscreens, and with reduced motion enabled.
+**Implemented.** The radar and five-part scroll story show packet grouping, detection, flow evidence, incidents, and replay. Chapter actions move focus to the corresponding workspace, and an example replay scrubber changes the illustrated minute. Analysts can follow the actual replay playhead and see selected incidents and flow rows. Reduced motion keeps the selections and disables scroll-driven animation. [Frontend motion guide](frontend-motion.md)
 
-**Done when** browser checks cover standard and reduced motion, mobile and desktop layouts, focus, and core analyst tasks. Record frame timing and responsiveness on a representative capture before and after the changes.
+**Verified.** Chrome passed desktop, touch, keyboard, and live reduced-motion checks. On the 10,000-flow timing fixture, story p95 frame interval was 16.7 ms and replay seek p95 was 50.0 ms. The before-and-after record includes frame coverage and renderer task time. [Timing and reproduction](frontend-motion.md#measured-before-and-after)
 
 ### Phase 23 — Reproduce, freeze, and prepare the paper
 
-Freeze the qualified source, data and split manifests, model files, evaluation outputs, and deployment fingerprints. Reproduce the main results and exercise the deployment on a second environment. Update the manuscript’s methods, tables, figures, limitations, and artifact instructions from the evidence ledger. Check the target venue’s submission, artifact, and disclosure requirements when preparing the paper.
+**Implemented.** The research snapshot freezes the source, corpus identity, fitted artifacts, evaluation and admission receipts, and checksums. The reproduction receipt documents a fresh corpus and model rebuild and the recalculated calibration and development results. The deployment receipt binds the demo to its tested runtime and served assets. [Release guide](../release/phase23/README.md)
 
-**Done when** a reviewer can identify and rerun the exact experiment, use the reproducible demo, and trace the paper’s quantitative claims back to saved evidence. [Manuscript](../research/manuscript.tex) · [Research checklist by phase](../research/README.md#changes-to-record-by-phase)
+**Paper preparation.** The manuscript includes reproducible tables and a scaling figure, the failed nomination and fixed-cost criteria, and the limits of the historical and current evaluations. The venue check records artifact and disclosure requirements for author review. [Manuscript](../research/manuscript.tex) · [Venue requirements](../research/venue-check.md)
 
 ## Keep the history current
 

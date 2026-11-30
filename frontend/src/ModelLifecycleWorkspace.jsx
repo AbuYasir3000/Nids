@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, GitBranch, History, KeyRound, RefreshCw } from "lucide-react";
 import { RequestState } from "./FlowEvidence.jsx";
+import QualifiedServingPanel from "./QualifiedServingPanel.jsx";
 import useEvidencePage from "./useEvidencePage.js";
 import "./ModelLifecycleWorkspace.css";
 
@@ -322,7 +323,7 @@ export default function ModelLifecycleWorkspace({ apiBase, results, readResponse
 
       <CaptureMonitoring results={results} />
 
-      {status.data?.available && (
+      {(status.data?.available || status.data?.operator_token_required) && (
         <section className="forensics-card lifecycle-panel" aria-labelledby="lifecycle-operator-title">
           <h2 id="lifecycle-operator-title"><KeyRound size={16} aria-hidden="true" /> Operator controls</h2>
           {status.data.operator_token_required ? (
@@ -335,9 +336,11 @@ export default function ModelLifecycleWorkspace({ apiBase, results, readResponse
                     setNotice(null);
                   }} />
                 </label>
-                <button className="export-csv-btn" type="button" disabled={!token || Boolean(pending)} onClick={() => request("load")}>
-                  {pending === "load" ? "Loading operator state…" : registry ? "Refresh operator state" : "Load operator controls"}
-                </button>
+                {status.data.available && (
+                  <button className="export-csv-btn" type="button" disabled={!token || Boolean(pending)} onClick={() => request("load")}>
+                    {pending === "load" ? "Loading operator state…" : registry ? "Refresh operator state" : "Load operator controls"}
+                  </button>
+                )}
               </div>
               {registryStale && <p className="lifecycle-message" role="status">The live revision changed. Refresh operator state to apply changes.</p>}
               {pending && pending !== "load" && <p className="lifecycle-muted" role="status">Saving model settings…</p>}
@@ -350,6 +353,8 @@ export default function ModelLifecycleWorkspace({ apiBase, results, readResponse
           ) : <p className="lifecycle-muted">Set <code>NETRA_INTEGRATION_TOKEN</code> on the backend to enable operator controls.</p>}
         </section>
       )}
+      <QualifiedServingPanel apiBase={apiBase} token={token} operatorTokenConfigured={status.data?.operator_token_required}
+        results={results} readResponse={readResponse} />
     </div>
   );
 }

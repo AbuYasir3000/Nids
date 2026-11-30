@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "candidate_id": "trust-lab-v0",
+  "dataset_doi": "10.82432/10317/21203",
+  "assessment_date": "2026-11-29",
+  "status": "inconclusive_before_scoring",
+  "rows_scored": 0,
+  "publisher_record": "https://portalinvestigacion.upct.es/documentos/69821f20df011a1efbe63b28?lang=en_US",
+  "source_paper": "https://doi.org/10.3389/fcomp.2026.1803271",
+  "checks": {
+    "dataset_identity": "Publisher confirms version 0 and 16 single-class files, including one benign class file.",
+    "source_fingerprints": "Exact CSV bytes and SHA-256 values unavailable through the official DOI archive during qualification.",
+    "shared_features": "The paper documents CICFlowMeter v4 volume and duration families, but exact physical units, transport-payload parity, and missing-value behavior on released CSV files were not verified against the shared training contract.",
+    "class_support": "One published benign file is identified. A map from export rows to independent original benign recordings was not verified.",
+    "independent_group_support": "The published class count cannot establish the frozen minimum of ten independent groups, including five benign-bearing groups. Storage fragments and manually inferred timestamp windows cannot establish acquisition units."
+  },
+  "reason": "Fingerprint, feature parity, and original recording-lineage admission remain unresolved. Preserve the reserved testbed and report inconclusive independent confirmation."
+}

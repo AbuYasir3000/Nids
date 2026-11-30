@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { access, mkdtemp, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { cpus, release, tmpdir } from "node:os";
 import { basename, delimiter, join, resolve } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-const usage = "Usage: node scripts/browser_smoke.mjs --url http://127.0.0.1:8000 --capture capture.csv [--chrome executable]";
+const usage = "Usage: node scripts/browser_smoke.mjs --url http://127.0.0.1:8000 --capture capture.csv " +
+  "[--chrome executable] [--measure] [--phase22]";
 
 async function chromeExecutable(configured) {
   if (configured) return configured;
@@ -122,13 +124,331 @@ function requireAX(nodes, role, name) {
 
 const keys = { Tab: 9, Enter: 13, Escape: 27, End: 35, ArrowLeft: 37, ArrowRight: 39 };
 
-async function runSmoke(browser, url, capture) {
+const storyChapters = ["capture", "detection", "evidence", "incident", "replay"];
+const motionMedia = (reduced) => ({ features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
+
+async function checkStory({ query, send, key, focus, navigate, ax }) {
+  const selector = (chapter) => `.pipeline-scene-nav button[aria-controls="pipeline-${chapter}"]`;
+  const isActive = (chapter) => query((chapter) => {
+    const stage = document.querySelector(".pipeline-story-stage");
+    const button = stage?.querySelector('.pipeline-scene-nav [aria-current="step"]');
+    const active = stage?.querySelectorAll('.pipeline-chapter[data-active="true"]');
+    return stage?.dataset.scene === chapter && button?.getAttribute("aria-controls") === `pipeline-${chapter}` &&
+      active?.length === 1 && active[0].id === `pipeline-${chapter}`;
+  }, chapter);
+
+  const follow = async (hash) => {
+    assert(await focus(`a[href="${hash}"]`), `Keyboard could not focus the jump to ${hash}`);
+    await key("Enter");
+    await waitFor(`the anchored region ${hash} below the sticky header`, () => query((hash) => {
+      const target = document.querySelector(hash);
+      const top = target?.getBoundingClientRect().top;
+      return location.hash === hash && document.activeElement === target &&
+        top >= document.querySelector(".topbar").getBoundingClientRect().bottom - 1 && top < innerHeight / 2;
+    }, hash));
+  };
+
+  await follow("#capture-upload");
+  await follow("#pipeline-story");
+  const storyAX = await ax();
+  requireAX(storyAX, "navigation", /^Pipeline chapters$/);
+  requireAX(storyAX, "slider", /^Example minute$/);
+  for (const chapter of storyChapters) {
+    assert(await focus(selector(chapter)), `Keyboard could not focus the ${chapter} chapter control`);
+    const before = await query(() => scrollY);
+    await key("Enter");
+    await waitFor(`static ${chapter} chapter selection`, () => isActive(chapter));
+    assert.equal(await query(() => scrollY), before, "Chapter selection should stay at the user's location in reduced-motion mode");
+  }
+  const example = "#pipeline-replay-minute";
+  assert(await focus(example), "The example replay minute could not receive focus");
+  const initial = await query((selector) => ({
+    utc: document.querySelector(selector).getAttribute("aria-valuetext"),
+    context: document.querySelector(".pipeline-replay-slider [role=status]").textContent,
+  }), example);
+  await key("ArrowRight");
+  await waitFor("an updated example UTC minute and its context", () => query((selector, previous) => {
+    const time = document.querySelector(selector).getAttribute("aria-valuetext");
+    const context = document.querySelector(".pipeline-replay-slider [role=status]").textContent;
+    return time !== previous.utc && time.endsWith(" UTC") && context !== previous.context &&
+      document.querySelector(".pipeline-visual-caption").textContent.includes(time);
+  }, example, initial));
+
+  await send("Emulation.setEmulatedMedia", motionMedia(false));
+  for (const chapter of storyChapters) {
+    await query((chapter) => {
+      document.getElementById(`pipeline-${chapter}`).scrollIntoView({ block: "center", behavior: "instant" });
+    }, chapter);
+    await waitFor(`scroll to select the ${chapter} chapter`, () => isActive(chapter));
+  }
+  assert(await focus(selector("detection")), "The detection chapter button could not receive focus");
+  await key("Enter");
+  await waitFor("keyboard chapter jump to bring Detection into view", async () => (await isActive("detection")) &&
+    query(() => {
+      const title = document.getElementById("pipeline-detection-title").getBoundingClientRect();
+      const header = document.querySelector(".topbar").getBoundingClientRect();
+      return title.top >= header.bottom - 1 && title.bottom <= innerHeight;
+    }));
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 960, height: 480, deviceScaleFactor: 1, mobile: false });
+  await waitFor("the short viewport to leave the story illustration unpinned", () => query(() =>
+    innerHeight === 480 && getComputedStyle(document.querySelector(".pipeline-visual")).position !== "sticky"));
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setEmulatedMedia", motionMedia(true));
+  const destinations = [
+    ["detection", "Detection pipeline"],
+    ["evidence", "Flow evidence"],
+    ["incident", "Incidents"],
+    ["replay", "Replay"],
+  ];
+  for (const [chapter, workspace] of destinations) {
+    assert(await focus(`#pipeline-${chapter} .pipeline-story-action`), `The ${chapter} story action could not receive focus`);
+    await key("Enter");
+    await waitFor(`the story action to open ${workspace} and focus its main content`, () => query((label) =>
+      document.querySelector('nav[aria-label="Workspace"] [aria-current="page"]')?.textContent.trim() === label &&
+      document.activeElement === document.querySelector("main") && scrollY === 0, workspace));
+    await navigate("Captures");
+  }
+  console.log("✓ Story anchors, five chapters, example replay and workspace actions support keyboard navigation and focus");
+}
+
+async function checkMotionFallbacks({ query, send, key, navigate, mouse }) {
+  const radar = ".radar-canvas";
+  const observeRadar = () => query((selector) => {
+    const context = document.querySelector(selector)?.getContext("2d");
+    if (!context) return false;
+    const clear = context.clearRect;
+    const probe = { frames: 0, stop: () => { context.clearRect = clear; } };
+    context.clearRect = function (...bounds) {
+      probe.frames += 1;
+      clear.apply(this, bounds);
+    };
+    window.__netraRadarProbe = probe;
+    return true;
+  }, radar);
+  const radarFrames = () => query(() => window.__netraRadarProbe.frames);
+  const stopObservingRadar = () => query(() => {
+    window.__netraRadarProbe.stop();
+    delete window.__netraRadarProbe;
+  });
+  await query(() => { window.scrollTo({ top: 0, behavior: "instant" }); });
+  await waitFor("the visible reduced-motion radar at the desktop viewport", () => query((selector) => {
+    const canvas = document.querySelector(selector);
+    const { top, bottom } = canvas.getBoundingClientRect();
+    return matchMedia("(prefers-reduced-motion: reduce)").matches && innerWidth === 1440 &&
+      top >= 0 && bottom <= innerHeight && canvas.width > 100 && canvas.height > 100;
+  }, radar));
+  await query(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+  assert(await observeRadar(), "The reduced-motion radar should have a drawable canvas");
+  await delay(180);
+  assert(await radarFrames() <= 1, "Reduced motion should keep the illustrated radar frame static after resizing");
+  await stopObservingRadar();
+
+  await navigate("Detection pipeline");
+  await send("Emulation.setEmulatedMedia", motionMedia(false));
+  await navigate("Captures");
+  await query(() => { window.scrollTo({ top: 0, behavior: "instant" }); });
+  await waitFor("the normal-motion radar", observeRadar);
+  await waitFor("the visible radar sweep to draw several frames", async () => (await radarFrames()) > 3);
+  await query(() => document.getElementById("pipeline-story").scrollIntoView({ block: "start", behavior: "instant" }));
+  await delay(180);
+  const offscreen = await radarFrames();
+  await delay(180);
+  assert.equal(await radarFrames(), offscreen, "An offscreen radar should stop drawing new frames");
+  await stopObservingRadar();
+
+  await query(() => { window.scrollTo({ top: 0, behavior: "instant" }); });
+  const finePointer = await query(() => matchMedia("(any-hover: hover) and (any-pointer: fine)").matches);
+  const hiddenCursor = () => query(() => getComputedStyle(document.querySelector(".signal-cursor")).display === "none");
+  if (finePointer) {
+    const captureLink = 'a[href="#capture-upload"]';
+    await mouse(captureLink);
+    await waitFor("the mouse cursor to show an Analyze reticle", () => query(() =>
+      document.querySelector('.signal-cursor[data-mode="scan"] .signal-cursor-label')?.textContent === "Analyze" &&
+      document.documentElement.hasAttribute("data-signal-cursor")));
+    await mouse(".hero-subtitle");
+    await waitFor("the native text cursor in selectable copy", hiddenCursor);
+    await mouse(captureLink);
+    await key("Tab");
+    await waitFor("the native cursor after keyboard input", hiddenCursor);
+    await mouse(captureLink);
+    await send("Emulation.setEmulatedMedia", { features: [
+      ...motionMedia(false).features, { name: "forced-colors", value: "active" },
+    ] });
+    await waitFor("the native cursor in forced colors", hiddenCursor);
+    console.log("✓ Fine-pointer reticle restores the native cursor for text, keyboard input and forced colors");
+  } else {
+    assert(await hiddenCursor(), "A browser without a fine pointer should retain its native cursor");
+    console.log("○ Chrome reports no fine pointer and retains its native cursor");
+  }
+  await send("Emulation.setEmulatedMedia", motionMedia(true));
+  console.log("✓ Visible radar frames animate and remain still offscreen or with reduced motion");
+}
+
+function sampleStats(values) {
+  const ascending = [...values].sort((left, right) => left - right);
+  const percentile = (fraction) => Number(ascending[Math.ceil(ascending.length * fraction) - 1].toFixed(2));
+  return { samples: ascending.length, p50_ms: percentile(0.50), p95_ms: percentile(0.95), max_ms: percentile(1) };
+}
+
+async function measureBrowser({ browser, send, query, key, focus, navigate, capture, scrubber, replayWindow, lastIndex }) {
+  const sweep = (duration, reverse) => query((duration, reverse) => {
+    const story = document.querySelector("#pipeline-story");
+    const chapters = story.querySelector(".pipeline-chapters");
+    const center = (element) => {
+      const bounds = element.getBoundingClientRect();
+      return window.scrollY + bounds.top + bounds.height / 2 - window.innerHeight * 0.54;
+    };
+    const first = center(chapters.firstElementChild);
+    const last = center(chapters.lastElementChild);
+    const from = reverse ? last : first;
+    const to = reverse ? first : last;
+    window.scrollTo({ top: from, behavior: "instant" });
+    const deltas = [];
+    const scenes = new Set();
+    return new Promise((resolve) => {
+      requestAnimationFrame((started) => {
+        let previous = started;
+        const frame = (now) => {
+          deltas.push(now - previous);
+          previous = now;
+          const scene = story.querySelector("[data-scene]")?.dataset.scene;
+          if (scene) scenes.add(scene);
+          const progress = Math.min(1, (now - started) / duration);
+          window.scrollTo({ top: from + (to - from) * progress, behavior: "instant" });
+          if (progress < 1) requestAnimationFrame(frame);
+          else resolve({ deltas, scenes: [...scenes], distance_px: Math.round(Math.abs(to - from)) });
+        };
+        requestAnimationFrame(frame);
+      });
+    });
+  }, duration, reverse);
+
+  await send("Emulation.setEmulatedMedia", motionMedia(false));
+  await navigate("Captures");
+  await waitFor("pipeline story for measurement", () => query(() => Boolean(document.querySelector("#pipeline-story .pipeline-chapters"))));
+  await query(async () => { await document.fonts.ready; return true; });
+  const idle = await query(() => new Promise((resolve) => {
+    const deltas = [];
+    let previous;
+    const frame = (now) => {
+      if (previous !== undefined) deltas.push(now - previous);
+      previous = now;
+      if (deltas.length < 30) requestAnimationFrame(frame);
+      else resolve(deltas);
+    };
+    requestAnimationFrame(frame);
+  }));
+  const duration = 2400;
+  await sweep(duration, false);
+  await send("Performance.enable");
+  const performanceMetrics = async () => Object.fromEntries((await send("Performance.getMetrics")).metrics
+    .map(({ name, value }) => [name, value]));
+  const beforeSweeps = await performanceMetrics();
+  const sweeps = [];
+  for (let index = 0; index < 4; index += 1) {
+    sweeps.push(await sweep(duration, index % 2 === 0));
+  }
+  const afterSweeps = await performanceMetrics();
+  await send("Performance.disable");
+  const elapsedMetric = (name) => {
+    const milliseconds = (afterSweeps[name] - beforeSweeps[name]) * 1000;
+    assert(Number.isFinite(milliseconds), `Chrome omitted the ${name} performance counter`);
+    return Number(milliseconds.toFixed(2));
+  };
+  const scrollDeltas = sweeps.flatMap((round) => round.deltas);
+  const baseline = sampleStats(idle).p50_ms;
+  const slowThreshold = baseline * 1.5;
+
+  await navigate("Replay");
+  await waitFor("the replay slider for measurement", () => focus(scrubber));
+  await key("End");
+  await waitFor("the final replay window for measurement", () => replayWindow(lastIndex));
+  const final = await replayWindow(lastIndex);
+  await key("ArrowLeft");
+  const penultimate = await waitFor("the penultimate replay window for measurement", () => replayWindow(lastIndex - 1));
+  assert(final.flows.length && penultimate.flows.length, "Both measured replay windows need visible flows");
+  const timedFlows = await query(() =>
+    Number(document.querySelector('[aria-label="Replay coverage"] dd')?.textContent.replaceAll(/\D/g, "")));
+  const latencies = [];
+  for (let index = 0; index < 24; index += 1) {
+    const right = index % 2 === 0;
+    const expected = right ? final : penultimate;
+    await query((selector, startIso, firstFlow, count) => {
+      const element = document.querySelector(selector);
+      window.__netraReplayTiming = new Promise((resolve) => {
+        let observer;
+        const timeout = setTimeout(() => {
+          observer?.disconnect();
+          resolve(null);
+        }, 5000);
+        element.addEventListener("keydown", () => {
+          const started = performance.now();
+          observer = new MutationObserver(() => {
+            const start = document.querySelector(".replay-window-time time");
+            const flow = document.querySelector('.replay-evidence button[aria-label^="Inspect Flow "]');
+            const flowCount = document.querySelector('[aria-label="Window findings"] dd');
+            if (start?.dateTime !== startIso || flow?.getAttribute("aria-label") !== firstFlow ||
+                flowCount?.textContent !== count) return;
+            observer.disconnect();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              clearTimeout(timeout);
+              resolve(performance.now() - started);
+            }));
+          });
+          observer.observe(document.querySelector("main"), { subtree: true, childList: true, characterData: true, attributes: true });
+        }, { capture: true, once: true });
+      });
+    }, scrubber, expected.times[0].iso, expected.flows[0], expected.counts[0]);
+    await key(right ? "ArrowRight" : "ArrowLeft");
+    const elapsed = await query(() => window.__netraReplayTiming);
+    assert(Number.isFinite(elapsed), "Replay latency measurement timed out waiting for synchronized evidence to paint");
+    if (index >= 4) latencies.push(elapsed);
+  }
+  await query(() => { delete window.__netraReplayTiming; });
+
+  const { product, protocolVersion, jsVersion } = await browser.send("Browser.getVersion");
+  const viewport = await query(() => ({
+    width: innerWidth, height: innerHeight, device_pixel_ratio: devicePixelRatio,
+    reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+  }));
+  const assets = await query(() => [...document.querySelectorAll('script[type="module"][src], link[rel="stylesheet"][href]')]
+    .map((element) => new URL(element.src ?? element.href).pathname));
+  console.log(JSON.stringify({
+    kind: "netra_browser_motion_measurement", schema_version: 1,
+    environment: {
+      product, protocol_version: protocolVersion, js_version: jsVersion, node_version: process.version, mode: "headless",
+      platform: process.platform, os_release: release(), architecture: process.arch, cpu: cpus()[0]?.model, viewport,
+    },
+    dashboard_assets: assets,
+    capture: { name: basename(capture), sha256: createHash("sha256").update(await readFile(capture)).digest("hex"),
+      replay_windows: lastIndex + 1, timed_flows: timedFlows },
+    story_scroll: {
+      method: "RAF-driven scroll between first and last chapter centers; one warmup then four alternating sweeps",
+      sweep_duration_ms: duration, idle_p50_ms: baseline, slow_frame_threshold_ms: Number(slowThreshold.toFixed(2)),
+      slow_frames: scrollDeltas.filter((delta) => delta > slowThreshold).length,
+      ...sampleStats(scrollDeltas),
+      main_thread: {
+        task_ms: elapsedMetric("TaskDuration"), script_ms: elapsedMetric("ScriptDuration"),
+        layout_ms: elapsedMetric("LayoutDuration"), recalc_style_ms: elapsedMetric("RecalcStyleDuration"),
+      },
+      sweeps: sweeps.map(({ deltas, scenes, distance_px }) => ({ ...sampleStats(deltas), scenes, distance_px })),
+    },
+    replay_seek: {
+      method: "Native ArrowLeft/ArrowRight keydown to synchronized timestamp, flow count and first flow plus two RAF callbacks",
+      warmup_seeks: 4, ...sampleStats(latencies),
+    },
+  }));
+  await send("Emulation.setEmulatedMedia", motionMedia(true));
+}
+
+async function runSmoke(browser, url, capture, { measure, phase22 }) {
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
   const send = (method, params) => browser.send(method, params, sessionId);
   const query = async (callback, ...args) => {
     const expression = `(${callback.toString()})(...${JSON.stringify(args)})`;
-    const response = await send("Runtime.evaluate", { expression, returnByValue: true });
+    const response = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
     if (response.exceptionDetails) {
       const { exception, text } = response.exceptionDetails;
       throw new Error(exception?.description ?? text);
@@ -158,11 +478,36 @@ async function runSmoke(browser, url, capture) {
       document.querySelector('nav[aria-label="Workspace"] [aria-current="page"]')?.textContent.trim() === label, name));
   };
   const ax = async () => (await send("Accessibility.getFullAXTree")).nodes;
+  const controlPoint = async (selector) => {
+    const point = await query((selector) => {
+      const button = document.querySelector(selector);
+      if (!button || !button.getClientRects().length) return null;
+      button.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      const { left, top, width, height } = button.getBoundingClientRect();
+      const x = left + width / 2;
+      const y = top + height / 2;
+      return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    }, selector);
+    assert(point, `The pointer target ${selector} is not visible or is covered`);
+    return point;
+  };
+  const mouse = async (selector) => {
+    const point = await controlPoint(selector);
+    await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+  };
+  const touch = async (selector) => {
+    const point = await controlPoint(selector);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
 
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Page.bringToFront");
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  if (measure || phase22) {
+    await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  }
+  await send("Emulation.setEmulatedMedia", motionMedia(true));
   const page = await send("Page.navigate", { url });
   assert(!page.errorText && !page.isDownload, `Dashboard could not load: ${page.errorText ?? "unexpected download"}`);
   await waitFor("the served dashboard to connect to the detector", () => query(() =>
@@ -182,6 +527,10 @@ async function runSmoke(browser, url, capture) {
       getComputedStyle(panel).animationName === "none" && getComputedStyle(panel).transitionDuration === "0s";
   }), "Reduced motion should disable workspace entrance animations and transitions");
   console.log("✓ Dashboard connects to the detector and names upload controls in Chrome’s accessibility tree");
+  if (phase22) {
+    await checkStory({ query, send, key, focus, navigate, ax });
+    await checkMotionFallbacks({ query, send, key, navigate, mouse });
+  }
 
   const fileInput = 'input[type="file"][aria-label="Choose a network capture"]';
   const { root } = await send("DOM.getDocument");
@@ -238,6 +587,10 @@ async function runSmoke(browser, url, capture) {
   requireAX(modalAX, "dialog", /^Flow evidence$/);
   requireAX(modalAX, "button", /^Close flow evidence$/);
   assert(await query(() => Boolean(document.activeElement?.closest("dialog[open]"))), "Keyboard focus should move into the flow dialog");
+  if (phase22) {
+    assert(await query((selector) => document.querySelector(selector)?.closest("tr")?.dataset.inspected === "true", inspection),
+      "The selected source row should stay visibly marked while its evidence is open");
+  }
   await key("Escape");
   await waitFor("Escape to close the dialog and return focus to the flow", () => query((selector) =>
     !document.querySelector("dialog[open]") && document.activeElement === document.querySelector(selector), inspection));
@@ -263,12 +616,26 @@ async function runSmoke(browser, url, capture) {
   assert(initial.times.every(({ label }) => label.endsWith(" UTC")), "Replay windows must display UTC");
   assert.equal(Date.parse(initial.times[1].iso) - Date.parse(initial.times[0].iso), 60000, "Replay windows must span one minute");
   assert(initial.flows.length > 0, "The first replay window should have visible flow evidence");
+  if (phase22) {
+    await query((selector) => { window.__netraOriginalScrubber = document.querySelector(selector); }, scrubber);
+  }
   assert(await focus(scrubber), "The replay slider could not receive keyboard focus");
   await key("ArrowRight");
   const next = await waitFor("the next recorded UTC window after ArrowRight", () => replayWindow(1));
   assert(Date.parse(next.times[0].iso) > Date.parse(initial.times[0].iso), "Seeking should advance to a later recorded UTC minute");
   assert(next.flows.length > 0 && next.flows.every((flow) => !initial.flows.includes(flow)),
     "Adjacent replay windows should show their own flow evidence");
+  if (phase22) {
+    assert(await query((selector) => {
+      const arrival = document.querySelector(".replay-evidence .analyst-evidence-arrival");
+      return window.__netraOriginalScrubber === document.querySelector(selector) &&
+        document.activeElement === window.__netraOriginalScrubber &&
+        document.querySelector(".replay-evidence")?.dataset.windowIndex === "1" &&
+        document.querySelector(".replay-overview")?.dataset.seekDirection === "forward" &&
+        arrival?.dataset.direction === "forward" && getComputedStyle(arrival).display === "none";
+    }, scrubber), "Replay should retain focus, synchronize the playhead and suppress the decorative animation with reduced motion");
+    await query(() => { delete window.__netraOriginalScrubber; });
+  }
   assert(await focus(scrubber), "The replay slider could not regain keyboard focus");
   await key("ArrowLeft");
   assert.deepEqual(await waitFor("the first window after seeking back", () => replayWindow(0)), initial,
@@ -288,6 +655,10 @@ async function runSmoke(browser, url, capture) {
     "Playing to the same UTC minute should reproduce the final window evidence");
   console.log("✓ Replay keyboard seeking and playback show the same synchronized UTC evidence");
 
+  if (measure) {
+    await measureBrowser({ browser, send, query, key, focus, navigate, capture, scrubber, replayWindow, lastIndex });
+  }
+
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await send("Emulation.setTouchEmulationEnabled", { enabled: true });
   const mobile = await waitFor("the compact layout", () => query(() => {
@@ -298,6 +669,55 @@ async function runSmoke(browser, url, capture) {
   }));
   assert(mobile.pageWidth <= mobile.width + 1, `Replay layout overflows the mobile viewport (${mobile.pageWidth}px / ${mobile.width}px)`);
   assert(mobile.navWidth > 0 && mobile.navContent > mobile.navWidth, "Workspace navigation should scroll within the compact header");
+  if (phase22) {
+    assert(await focus(scrubber), "The compact replay slider could not receive focus");
+    await key("End");
+    await waitFor("the final UTC window before a compact touch seek", () => replayWindow(lastIndex));
+    await touch('button[aria-label="Previous recorded minute"]:enabled');
+    const previous = await waitFor("touch to seek to the previous UTC window", () => replayWindow(lastIndex - 1));
+    assert(Date.parse(previous.times[0].iso) < Date.parse(last.times[0].iso), "A touch seek should select the previous timed evidence");
+    await navigate("Captures");
+    await touch('.pipeline-scene-nav button[aria-controls="pipeline-evidence"]');
+    await waitFor("the selected chapter and a story within the touch viewport", () => query(() =>
+      document.querySelector(".pipeline-story-stage")?.dataset.scene === "evidence" &&
+      document.querySelector("#pipeline-evidence")?.dataset.active === "true" &&
+      getComputedStyle(document.querySelector(".signal-cursor")).display === "none" &&
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+    await send("Emulation.setEmulatedMedia", motionMedia(false));
+    await waitFor("normal motion in the compact layout", () => query(() =>
+      matchMedia("(prefers-reduced-motion: no-preference)").matches &&
+      getComputedStyle(document.querySelector(".pipeline-visual")).position === "sticky"));
+    await query(async () => {
+      const paint = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      await paint();
+      await paint();
+      document.getElementById("pipeline-story").scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    await waitFor("the first compact story chapter after returning to its heading", () => query(() =>
+      document.querySelector(".pipeline-story-stage")?.dataset.scene === "capture"));
+    await query(() => {
+      const visual = document.querySelector(".pipeline-visual");
+      const chapter = document.querySelector("#pipeline-incident").getBoundingClientRect();
+      const illustrationBottom = parseFloat(getComputedStyle(visual).top) + visual.offsetHeight;
+      const readingCenter = (illustrationBottom + innerHeight) / 2;
+      window.scrollTo({ top: scrollY + chapter.top + chapter.height / 2 - readingCenter, behavior: "instant" });
+    });
+    await waitFor("the compact sticky illustration to follow the scrolled chapter", () => query(() =>
+      document.querySelector(".pipeline-story-stage")?.dataset.scene === "incident"), {
+      diagnostics: () => query(() => JSON.stringify({
+        scene: document.querySelector(".pipeline-story-stage")?.dataset.scene,
+        viewport: [innerWidth, innerHeight], scrollY,
+        story: document.querySelector("#pipeline-story").getBoundingClientRect().toJSON(),
+        selectedChapter: document.querySelector("#pipeline-incident").getBoundingClientRect().toJSON(),
+      })),
+    });
+    await touch('.pipeline-scene-nav button[aria-controls="pipeline-replay"]');
+    await waitFor("touch to select Replay in the compact animated story", () => query(() =>
+      document.querySelector(".pipeline-story-stage")?.dataset.scene === "replay" &&
+      getComputedStyle(document.querySelector(".signal-cursor")).display === "none"));
+    await send("Emulation.setEmulatedMedia", motionMedia(true));
+    console.log("✓ Real touch, viewport fit and a live reduced-to-normal motion switch work in the compact story");
+  }
   assert.deepEqual(browser.pageExceptions, [], "Chrome recorded an uncaught dashboard exception");
   console.log("✓ Reduced motion and a 390 px viewport keep the workspace usable");
 }
@@ -305,6 +725,7 @@ async function runSmoke(browser, url, capture) {
 async function main() {
   const { values } = parseArgs({ options: {
     url: { type: "string" }, capture: { type: "string" }, chrome: { type: "string" }, help: { type: "boolean" },
+    measure: { type: "boolean" }, phase22: { type: "boolean" },
   } });
   if (values.help) {
     console.log(usage);
@@ -320,7 +741,7 @@ async function main() {
   let browser;
   try {
     browser = startChrome(executable, profile);
-    await runSmoke(browser, url.href, capture);
+    await runSmoke(browser, url.href, capture, values);
   } finally {
     try {
       await browser?.close();

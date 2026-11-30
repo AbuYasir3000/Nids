@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Activity, Clock3, Layers, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { hasPrimaryModel } from "./detection.mjs";
+import EvidenceArrival from "./EvidenceArrival.jsx";
 import { FlowTable, PageControls, RequestState } from "./FlowEvidence.jsx";
 import FlowInspector from "./FlowInspector.jsx";
 import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
@@ -16,14 +18,18 @@ function utc(value) {
   return value && Number.isFinite(Date.parse(value)) ? `${UTC_FORMAT.format(new Date(value))} UTC` : "Time unavailable";
 }
 
-function windowPosition(index) {
-  return { index, flowPage: 0, eventPage: 0, incidentPage: 0 };
+function windowPosition(index, previous = index) {
+  const direction = index > previous ? "forward" : index < previous ? "backward" : "selection";
+  return { index, direction, flowPage: 0, eventPage: 0, incidentPage: 0 };
 }
 
-function ReplayOverview({ buckets, index }) {
+function ReplayOverview({ buckets, index, direction }) {
   const peak = Math.max(1, ...buckets.map(({ flow_count }) => flow_count));
+  const bucketIndex = buckets.findIndex(({ first_index, last_index }) => index >= first_index && index <= last_index);
+  const bucket = buckets[bucketIndex];
+  const offset = bucket ? (index - bucket.first_index + 0.5) / (bucket.last_index - bucket.first_index + 1) : 0;
   return (
-    <div className="replay-overview" aria-hidden="true">
+    <div className="replay-overview" data-seek-direction={direction} aria-hidden="true">
       {buckets.map((bucket) => (
         <span className="replay-overview-bar" key={bucket.first_index}
           data-current={index >= bucket.first_index && index <= bucket.last_index}
@@ -33,11 +39,14 @@ function ReplayOverview({ buckets, index }) {
             "--replay-flagged": `${100 * bucket.flagged_flow_count / peak}%`,
           }}><span /></span>
       ))}
+      {bucket && <div className="replay-playhead-track">
+        <span className="replay-playhead" style={{ "--replay-position": `${100 * (bucketIndex + offset) / buckets.length}%` }} />
+      </div>}
     </div>
   );
 }
 
-function ReplayControls({ overview, snapshot, index, speed, playing, onSpeed, onPlay, onSeek, failed }) {
+function ReplayControls({ overview, snapshot, index, direction, speed, playing, onSpeed, onPlay, onSeek, failed }) {
   const end = overview.total_windows - 1;
   const position = `${(index + 1).toLocaleString()} of ${overview.total_windows.toLocaleString()} recorded minutes`;
   return (
@@ -62,7 +71,7 @@ function ReplayControls({ overview, snapshot, index, speed, playing, onSpeed, on
           </select>
         </label>
       </div>
-      <ReplayOverview buckets={overview.overview} index={index} />
+      <ReplayOverview buckets={overview.overview} index={index} direction={direction} />
       <input className="replay-scrubber" type="range" min={0} max={end} step={1} value={index}
         aria-label="Seek to a recorded UTC minute" aria-valuetext={snapshot ? `${position}, ${utc(snapshot.start)}` : position}
         disabled={end === 0} onChange={(event) => onSeek(Number(event.target.value))} />
@@ -83,59 +92,65 @@ function ReplayFindingList({ type, data, page, onPage }) {
   return (
     <section className="forensics-card replay-findings" aria-labelledby={`replay-${type}-title`}>
       <h3 id={`replay-${type}-title`}><Layers size={17} aria-hidden="true" /> {title}</h3>
-      {data.total > 0 ? (
-        <>
-          <ol className="replay-finding-list">
-            {data[type].map((finding) => {
-              const id = isEvent ? finding.event_id : finding.incident_id;
-              const subject = finding.source_ip ?? finding.destination_ip;
-              return (
-                <li key={id}>
-                  <strong>{isEvent ? finding.classification ?? "Behavioral activity" : finding.title}</strong>
-                  <p><code>{id}</code>{subject && <> · <code>{subject}</code></>} · {finding.flow_count.toLocaleString()} flows</p>
-                  {finding.reasons?.length > 0 && <ul>{finding.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul>}
-                </li>
-              );
-            })}
-          </ol>
-          <PageControls label={`replay ${noun}`} noun={noun} page={page} pageSize={FINDING_PAGE_SIZE}
-            total={data.total} onChange={onPage} />
-        </>
-      ) : <p className="evidence-message">No {noun} in this minute.</p>}
+      {data?.total > 0 && (
+        <ol className="replay-finding-list">
+          {data[type].map((finding) => {
+            const id = isEvent ? finding.event_id : finding.incident_id;
+            const subject = finding.source_ip ?? finding.destination_ip;
+            return (
+              <li key={id}>
+                <strong>{isEvent ? finding.classification ?? "Behavioral activity" : finding.title}</strong>
+                <p><code>{id}</code>{subject && <> · <code>{subject}</code></>} · {finding.flow_count.toLocaleString()} flows</p>
+                {finding.reasons?.length > 0 && <ul>{finding.reasons.map((reason, i) => <li key={i}>{reason}</li>)}</ul>}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {data?.total === 0 && <p className="evidence-message">No {noun} in this minute.</p>}
+      <PageControls label={`replay ${noun}`} noun={noun} page={page} pageSize={FINDING_PAGE_SIZE}
+        total={data?.total ?? null} onChange={onPage} keepControls hideEmpty />
     </section>
   );
 }
 
-function ReplayEvidence({ snapshot, position, provenance, onPage, onPause }) {
-  const [selectedFlow, setSelectedFlow] = useState(null);
-  const { window: minute, flows, events, incidents } = snapshot;
+function ReplayEvidence({ snapshot, position, provenance, onPage, onPause, loading, showPrimary }) {
+  const [selection, setSelection] = useState(null);
+  if (selection && selection.index !== position.index) setSelection(null);
+  const selectedFlow = selection?.index === position.index ? selection.flow : null;
+  const { window: minute, flows, events, incidents } = snapshot ?? {};
+  const arrival = minute ? `${minute.index}:${position.flowPage}:${position.eventPage}:${position.incidentPage}` : null;
   return (
     <>
-      <section className="forensics-card replay-evidence" aria-labelledby="replay-evidence-title">
+      <section className="forensics-card replay-evidence analyst-evidence-surface" aria-labelledby="replay-evidence-title"
+        aria-busy={loading} data-window-index={minute?.index}>
+        <EvidenceArrival identity={arrival} direction={position.direction} />
         <div className="replay-window-heading">
           <div>
             <h3 id="replay-evidence-title"><Activity size={18} aria-hidden="true" /> Flow evidence</h3>
-            <p className="replay-window-time"><time dateTime={minute.start}>{utc(minute.start)}</time> to <time dateTime={minute.end}>{utc(minute.end)}</time></p>
+            {minute && <p className="replay-window-time"><time dateTime={minute.start}>{utc(minute.start)}</time> to <time dateTime={minute.end}>{utc(minute.end)}</time></p>}
           </div>
-          <dl aria-label="Window findings">
+          {minute && <dl aria-label="Window findings">
             <div><dt>Flows</dt><dd>{minute.flow_count.toLocaleString()}</dd></div>
             <div><dt>Flagged</dt><dd>{minute.flagged_flow_count.toLocaleString()}</dd></div>
             <div><dt>Events</dt><dd>{minute.event_count.toLocaleString()}</dd></div>
             <div><dt>Incidents</dt><dd>{minute.incident_count.toLocaleString()}</dd></div>
-          </dl>
+          </dl>}
         </div>
-        <FlowTable rows={flows.rows} start={flows.offset} fullCapture onInspect={(flow) => {
+        <FlowTable rows={flows?.rows ?? []} start={flows?.offset ?? 0} fullCapture ready={Boolean(flows)}
+          showPrimary={showPrimary} inspectedFlow={selectedFlow} onInspect={(flow) => {
           onPause();
-          setSelectedFlow(flow);
+          setSelection({ index: position.index, flow });
         }} />
         <PageControls label="replay flow" noun="flows" page={position.flowPage} pageSize={FLOW_PAGE_SIZE}
-          total={flows.total} onChange={(page) => onPage("flowPage", page)} />
+          total={flows?.total ?? null} onChange={(page) => onPage("flowPage", page)} keepControls />
       </section>
       <div className="replay-findings-grid">
         <ReplayFindingList type="events" data={events} page={position.eventPage} onPage={(page) => onPage("eventPage", page)} />
         <ReplayFindingList type="incidents" data={incidents} page={position.incidentPage} onPage={(page) => onPage("incidentPage", page)} />
       </div>
-      {selectedFlow && <FlowInspector flow={selectedFlow} provenance={provenance} onClose={() => setSelectedFlow(null)} />}
+      {selectedFlow && <FlowInspector flow={selectedFlow} provenance={provenance} showPrimary={showPrimary}
+        onClose={() => setSelection(null)} />}
     </>
   );
 }
@@ -153,14 +168,14 @@ function CaptureReplay({ results, apiBase, getAuthHeaders }) {
     event_limit: FINDING_PAGE_SIZE, event_offset: eventPage * FINDING_PAGE_SIZE,
     incident_limit: FINDING_PAGE_SIZE, incident_offset: incidentPage * FINDING_PAGE_SIZE,
   }) : null, getAuthHeaders);
-  const snapshot = request.data;
+  const snapshot = request.data?.window?.index === index ? request.data : null;
   const playing = playRequested && index < total - 1 && !request.error;
 
   useEffect(() => {
     if (!playing || snapshot?.window.index !== index) return;
     const timer = setTimeout(() => {
       const next = index + 1;
-      setPosition(windowPosition(next));
+      setPosition(windowPosition(next, index));
       if (next === total - 1) setPlayRequested(false);
     }, 1000 / speed);
     return () => clearTimeout(timer);
@@ -168,17 +183,17 @@ function CaptureReplay({ results, apiBase, getAuthHeaders }) {
 
   function seek(next) {
     setPlayRequested(false);
-    setPosition(windowPosition(next));
+    setPosition(windowPosition(next, index));
   }
 
   function togglePlayback() {
-    if (index === total - 1) setPosition(windowPosition(0));
+    if (index === total - 1) setPosition(windowPosition(0, index));
     setPlayRequested(!playing);
   }
 
   function changePage(name, page) {
     setPlayRequested(false);
-    setPosition((previous) => ({ ...previous, [name]: page }));
+    setPosition((previous) => ({ ...previous, [name]: page, direction: "selection" }));
   }
 
   return (
@@ -194,11 +209,12 @@ function CaptureReplay({ results, apiBase, getAuthHeaders }) {
         <RequestState request={overview} label="capture timeline" />
         {summary.total_windows === 0 && <p className="evidence-message">This capture has no usable timestamps for replay.</p>}
         {overview.data && <ReplayControls overview={overview.data} snapshot={snapshot?.window} index={index} speed={speed}
-          playing={playing} onSpeed={setSpeed} onPlay={togglePlayback} onSeek={seek} failed={Boolean(request.error)} />}
+          direction={position.direction} playing={playing} onSpeed={setSpeed} onPlay={togglePlayback} onSeek={seek}
+          failed={Boolean(request.error)} />}
       </section>
       <RequestState request={{ ...request, retry: () => { setPlayRequested(false); request.retry(); } }} label="window evidence" />
-      {snapshot && <ReplayEvidence key={index} snapshot={snapshot} position={position} provenance={results.evidence_summary.provenance}
-        onPage={changePage} onPause={() => setPlayRequested(false)} />}
+      {total > 0 && <ReplayEvidence snapshot={snapshot} position={position} provenance={results.evidence_summary.provenance}
+        loading={request.loading} showPrimary={hasPrimaryModel(results)} onPage={changePage} onPause={() => setPlayRequested(false)} />}
     </div>
   );
 }

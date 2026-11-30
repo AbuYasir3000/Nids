@@ -10,7 +10,7 @@ const STAGES = {
   reading: "Reading flow records",
   predicting: "Running detectors",
   shadow_scoring: "Scoring shadow candidate",
-  comparing_models: "Comparing three models",
+  comparing_models: "Comparing models",
   building_evidence: "Indexing flow evidence",
   correlating_incidents: "Correlating related flows",
   indexing_replay: "Indexing capture replay",

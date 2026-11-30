@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "version": "netraids-shared-cic-flow-v1",
+  "features": [
+    {
+      "name": "flow_duration_us",
+      "unit": "microseconds",
+      "meaning": "Elapsed time from first to last observed packet"
+    },
+    {
+      "name": "forward_packets",
+      "unit": "packets",
+      "meaning": "Packet count in the exporter-defined forward direction"
+    },
+    {
+      "name": "backward_packets",
+      "unit": "packets",
+      "meaning": "Packet count in the reverse direction"
+    },
+    {
+      "name": "forward_payload_bytes",
+      "unit": "bytes",
+      "meaning": "Total TCP or UDP transport payload in the forward direction"
+    },
+    {
+      "name": "backward_payload_bytes",
+      "unit": "bytes",
+      "meaning": "Total TCP or UDP transport payload in the reverse direction"
+    },
+    {
+      "name": "packets_per_second",
+      "unit": "packets/second",
+      "meaning": "Directional packet totals divided by positive elapsed seconds"
+    },
+    {
+      "name": "payload_bytes_per_second",
+      "unit": "bytes/second",
+      "meaning": "Directional transport payload totals divided by positive elapsed seconds"
+    }
+  ],
+  "required_protocol_numbers": [
+    6,
+    17
+  ],
+  "source_adapters": {
+    "cic-ids2017-generated-flows": {
+      "recording_family": "cic-ids2017",
+      "input_duration_unit": "microseconds",
+      "input_features": {
+        "flow_duration_us": "Flow Duration",
+        "forward_packets": "Total Fwd Packets",
+        "backward_packets": "Total Backward Packets",
+        "forward_payload_bytes": "Total Length of Fwd Packets",
+        "backward_payload_bytes": "Total Length of Bwd Packets"
+      },
+      "label_map": {
+        "BENIGN": "BENIGN",
+        "Bot": "Bot",
+        "DoS GoldenEye": "DoS GoldenEye",
+        "DoS Hulk": "DoS Hulk",
+        "DoS Slowhttptest": "DoS Slowhttptest",
+        "DoS slowloris": "DoS Slowloris",
+        "Infiltration": "Infiltration",
+        "DDoS": "DDoS",
+        "FTP-Patator": "FTP Brute Force",
+        "SSH-Patator": "SSH Brute Force",
+        "Heartbleed": "Heartbleed",
+        "PortScan": "PortScan",
+        "Web Attack – Brute Force": "Web Brute Force",
+        "Web Attack – Sql Injection": "Web SQL Injection",
+        "Web Attack – XSS": "Web XSS"
+      },
+      "recordings": {
+        "Monday-WorkingHours.pcap_ISCX.csv": "2017-07-03",
+        "Tuesday-WorkingHours.pcap_ISCX.csv": "2017-07-04",
+        "Wednesday-workingHours.pcap_ISCX.csv": "2017-07-05",
+        "Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": "2017-07-06",
+        "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": "2017-07-06",
+        "Friday-WorkingHours-Morning.pcap_ISCX.csv": "2017-07-07",
+        "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": "2017-07-07",
+        "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": "2017-07-07"
+      }
+    },
+    "cse-cic-ids2018-aws-flow-csv": {
+      "recording_family": "cse-cic-ids2018",
+      "input_duration_unit": "microseconds",
+      "input_features": {
+        "flow_duration_us": "Flow Duration",
+        "forward_packets": "Tot Fwd Pkts",
+        "backward_packets": "Tot Bwd Pkts",
+        "forward_payload_bytes": "TotLen Fwd Pkts",
+        "backward_payload_bytes": "TotLen Bwd Pkts"
+      },
+      "label_map": {
+        "BENIGN": "BENIGN",
+        "Bot": "Bot",
+        "DoS GoldenEye": "DoS GoldenEye",
+        "DoS Hulk": "DoS Hulk",
+        "DoS Slowhttptest": "DoS Slowhttptest",
+        "DoS slowloris": "DoS Slowloris",
+        "Infiltration": "Infiltration",
+        "Infilteration": "Infiltration",
+        "FTP-BruteForce": "FTP Brute Force",
+        "SSH-Bruteforce": "SSH Brute Force",
+        "Brute Force -Web": "Web Brute Force",
+        "Brute Force -XSS": "Web XSS",
+        "SQL Injection": "Web SQL Injection",
+        "DoS attacks-GoldenEye": "DoS GoldenEye",
+        "DoS attacks-Hulk": "DoS Hulk",
+        "DoS attacks-SlowHTTPTest": "DoS Slowhttptest",
+        "DoS attacks-Slowloris": "DoS Slowloris",
+        "DDoS attacks-LOIC-HTTP": "DDoS LOIC HTTP",
+        "DDOS attack-LOIC-UDP": "DDoS LOIC UDP",
+        "DDOS attack-HOIC": "DDoS HOIC"
+      },
+      "recordings": {
+        "Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-14",
+        "Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-15",
+        "Friday-16-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-16",
+        "Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-20",
+        "Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-21",
+        "Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-22",
+        "Friday-23-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-23",
+        "Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv": "2018-02-28",
+        "Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv": "2018-03-01",
+        "Friday-02-03-2018_TrafficForML_CICFlowMeter.csv": "2018-03-02"
+      }
+    }
+  }
+}

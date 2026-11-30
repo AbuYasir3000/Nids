@@ -49,7 +49,22 @@ SOURCE_FILES = (
     "requirements-runtime.txt",
     "requirements.txt",
 )
-OPTIONAL_SOURCE_FILES = ("benchmarks/independent-release-v1.json",)
+OPTIONAL_SOURCE_FILES = (
+    "benchmarks/dataset-inventory-v1.json",
+    "benchmarks/independent-release-v1.json",
+    "benchmarks/model-candidates-v1.reference.json",
+    "benchmarks/evaluation-protocol-v1.json",
+    "benchmarks/calibration-selection-v1.reference.json",
+    "benchmarks/phase19-experiments-v1.json",
+    "benchmarks/phase19-locked-arms-v1.reference.json",
+    "benchmarks/phase19-external-qualification-v1.json",
+    "benchmarks/phase19-evaluation-v1.reference.json",
+    "benchmarks/shared-flow-contract-v1.json",
+    "benchmarks/shared-flow-contract-v1.reference.json",
+    "benchmarks/training-corpus-v1.json",
+    "benchmarks/training-corpus-v1.reference.json",
+    "release/independent-evaluation.json",
+)
 SOURCE_DIRECTORIES = {
     "docs": {".md"},
     "frontend/src": {".css", ".js", ".jsx", ".mjs", ".png", ".svg", ".ts", ".tsx", ".webp", ".woff2"},
@@ -57,6 +72,15 @@ SOURCE_DIRECTORIES = {
     "src": {".py"},
     "tests": {".py"},
 }
+RESEARCH_PROFILE = "phase23-v1"
+RESEARCH_SOURCE_FILES = (
+    "release/README.md", "release/manifest.json", "release/deployment-receipt.json",
+    "release/netraids-2.2.0-rc1-source.tar.gz", "release/phase23/README.md", "release/phase23/reproduction-receipt.json",
+    "research/manuscript.tex", "research/references.bib", "research/rc1_results.tex",
+    "research/phase23_results.tex", "research/phase23_figure.tex", "research/venue-check.md",
+)
+RESEARCH_MANIFEST_PATH = "release/phase23/manifest.json"
+RESEARCH_SOURCE_DIRECTORIES = {**SOURCE_DIRECTORIES, "research": {".md", ".tex", ".bib", ".py"}}
 GENERATED_DIRECTORIES = {"__pycache__", "dist", "node_modules", "venv"}
 RANDOM_FORESTS = ("random_forest_v3.joblib", "random_forest_v2.joblib", "random_forest.joblib")
 MODEL_FILES = (
@@ -99,11 +123,13 @@ def _fingerprint(path):
     return {"size_bytes": current.st_size, "sha256": digest.hexdigest()}
 
 
-def _is_source_path(relative):
+def _is_source_path(relative, profile=None):
     value = relative.as_posix()
-    if value in SOURCE_FILES or value in OPTIONAL_SOURCE_FILES:
+    research = profile == RESEARCH_PROFILE
+    if value in SOURCE_FILES or value in OPTIONAL_SOURCE_FILES or (research and value in RESEARCH_SOURCE_FILES):
         return True
-    for prefix, extensions in SOURCE_DIRECTORIES.items():
+    directories = RESEARCH_SOURCE_DIRECTORIES if research else SOURCE_DIRECTORIES
+    for prefix, extensions in directories.items():
         if relative.is_relative_to(prefix):
             nested = relative.relative_to(prefix)
             return relative.suffix in extensions and all(
@@ -112,9 +138,13 @@ def _is_source_path(relative):
     return False
 
 
-def _source_files(root):
+def _source_files(root, profile=None):
     selected = set(SOURCE_FILES) | set(OPTIONAL_SOURCE_FILES)
-    for prefix in SOURCE_DIRECTORIES:
+    directories = SOURCE_DIRECTORIES
+    if profile == RESEARCH_PROFILE:
+        selected.update(RESEARCH_SOURCE_FILES)
+        directories = RESEARCH_SOURCE_DIRECTORIES
+    for prefix in directories:
         directory = root / prefix
         for parent in (directory, *directory.parents):
             if parent == root:
@@ -132,7 +162,7 @@ def _source_files(root):
                     raise ValueError(f"Release inputs cannot use a symbolic link: {nested.relative_to(root)}")
             for name in filenames:
                 relative = (base / name).relative_to(root)
-                if _is_source_path(relative):
+                if _is_source_path(relative, profile):
                     selected.add(relative.as_posix())
 
     files = []
@@ -201,14 +231,23 @@ def _git_state(root):
     return {"commit": commit.decode("ascii"), "dirty": None if status is None else bool(status)}
 
 
-def build_manifest(root, *, models_dir=None, deployment_target="docker-compose"):
-    files = _source_files(root)
-    missing = set(SOURCE_FILES) - {item["path"] for item in files}
+def _required_source(profile):
+    if profile == RESEARCH_PROFILE:
+        return {*SOURCE_FILES, *RESEARCH_SOURCE_FILES, *OPTIONAL_SOURCE_FILES}
+    if profile is not None:
+        raise ValueError("Unknown release source profile")
+    return set(SOURCE_FILES)
+
+
+def build_manifest(root, *, models_dir=None, deployment_target="docker-compose", profile=None):
+    files = _source_files(root, profile)
+    missing = _required_source(profile) - {item["path"] for item in files}
     if missing:
         raise ValueError(f"Required source files are missing: {', '.join(sorted(missing))}")
     return {
         "schema": SCHEMA,
         "source": {
+            **({"profile": profile} if profile is not None else {}),
             "git": _git_state(root),
             "tree_sha256": _tree_hash(files),
             "files": files,
@@ -267,11 +306,12 @@ def verify_manifest(root, manifest, *, models_dir=None):
     _indexed_files(files, "path")
     if source.get("tree_sha256") != _tree_hash(files):
         raise ValueError("Release manifest source tree hash disagrees with its fingerprints")
-    missing = set(SOURCE_FILES) - {item["path"] for item in files}
+    profile = source.get("profile")
+    missing = _required_source(profile) - {item["path"] for item in files}
     if missing:
         raise ValueError("Release manifest lacks required source fingerprints")
 
-    problems = _file_drift(files, _source_files(root), "path")
+    problems = _file_drift(files, _source_files(root, profile), "path")
     if deployment.get("base_images") != _base_images(root):
         problems.append("Docker base image pins changed")
 
@@ -293,7 +333,7 @@ def verify_manifest(root, manifest, *, models_dir=None):
 
 def _write_manifest(path, manifest):
     resolved = path.resolve()
-    if resolved.is_relative_to(ROOT) and _is_source_path(resolved.relative_to(ROOT)):
+    if resolved.is_relative_to(ROOT) and _is_source_path(resolved.relative_to(ROOT), manifest.get("source", {}).get("profile")):
         raise ValueError("Write the generated manifest under release/ or outside the source tree")
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
@@ -309,14 +349,20 @@ def _write_manifest(path, manifest):
 
 def write_source_bundle(path, root, manifest_bytes, manifest):
     """Package the verified source allowlist with reproducible tar metadata."""
+    profile = manifest["source"].get("profile")
     resolved = path.resolve()
-    if resolved.is_relative_to(root) and _is_source_path(resolved.relative_to(root)):
+    if resolved.is_relative_to(root) and _is_source_path(resolved.relative_to(root), profile):
         raise ValueError("Write the source bundle under release/ or outside the source tree")
+    member = RESEARCH_MANIFEST_PATH if profile == RESEARCH_PROFILE else "release/manifest.json"
+    write_file_bundle(path, root, manifest["source"]["files"], extra=(member, manifest_bytes))
 
+
+def write_file_bundle(path, root, files, *, extra=None, mode=0o644):
+    """Write regular, fingerprinted files with deterministic archive metadata."""
     def add(archive, name, content):
         member = tarfile.TarInfo(name)
         member.size = len(content)
-        member.mode = 0o644
+        member.mode = mode
         archive.addfile(member, BytesIO(content))
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -325,13 +371,17 @@ def write_source_bundle(path, root, manifest_bytes, manifest):
         try:
             with gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as compressed:
                 with tarfile.open(fileobj=compressed, mode="w|") as archive:
-                    for record in manifest["source"]["files"]:
+                    for record in files:
                         name = record["path"]
-                        content = (root / name).read_bytes()
-                        if hashlib.sha256(content).hexdigest() != record["sha256"]:
-                            raise ValueError(f"Source changed while building the bundle: {name}")
+                        source = _regular_file(root, name)
+                        if source is None:
+                            raise ValueError(f"Release file disappeared while building the bundle: {name}")
+                        content = source.read_bytes()
+                        if len(content) != record["size_bytes"] or hashlib.sha256(content).hexdigest() != record["sha256"]:
+                            raise ValueError(f"Release file changed while building the bundle: {name}")
                         add(archive, name, content)
-                    add(archive, "release/manifest.json", manifest_bytes)
+                    if extra is not None:
+                        add(archive, *extra)
             output.close()
             os.link(temporary, path)
         finally:

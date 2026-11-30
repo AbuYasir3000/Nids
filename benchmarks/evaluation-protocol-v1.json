@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "version": "netraids-evaluation-protocol-v1",
+  "registered_at": "2026-11-26T17:57:34+05:30",
+  "corpus_sha256": "20cf68fe89c6b5289dbdca33741e0144b3010c4ec4f4617b14af0b34ea58c03a",
+  "candidate_receipt_sha256": "5a0a13196e21a797e449099bdad21ec05d35001e3d53385c5ccfe53792f34196",
+  "inventory_sha256": "15c82c7675054ae03311c02ba1608a4350cdd08323131161a8fef90f585f769a",
+  "calibration": {
+    "partition": "calibration",
+    "recording_groups": ["cic-ids2017/2017-07-06"],
+    "known_evidence": "Phase 17 fixed-cutoff diagnostics on this recording were available before registration.",
+    "benign_false_alert_budget": {"numerator": 1, "denominator": 1000},
+    "cutoff_rule": "strictly_above_first_forbidden_benign_score",
+    "minimum_attack_recall": 0.1,
+    "ranking": ["true_positives_desc", "false_positives_asc", "artifact_bytes_asc", "candidate_id_asc"],
+    "candidate_ids": ["boosted_trees", "deep_learning", "isolation_forest", "linear_regression", "logistic_regression", "random_forest"],
+    "baseline_id": "always_benign"
+  },
+  "holdouts": {
+    "development_partition": "development_test",
+    "development_recording_groups": ["cic-ids2017/2017-07-07"],
+    "development_scope": "Capture-separated diagnostic on previously studied recordings. The new candidates remained unscored here at registration.",
+    "primary_external_candidate": "trust-lab-v0",
+    "sealed_recording_families": ["ctu-13", "keio-hikari-2021", "upct-trust-lab"],
+    "external_admission": "Before scoring, qualify shared feature semantics, source fingerprints, original capture boundaries, label eligibility, and independence. If support is inadequate, record descriptive results or an inconclusive outcome.",
+    "locked_rules": "Apply each saved cutoff unchanged to every eligible row. Keep the same denominator for all candidates. Report failed coverage rather than dropping rows for one candidate."
+  },
+  "confirmation": {
+    "max_benign_false_alert_rate": 0.001,
+    "minimum_attack_recall": 0.1,
+    "minimum_matched_size_attack_recall_gain": 0.05,
+    "comparison": "Pair the pooled and single-source runs by architecture, target counts, common feature contract, and scoring rows. Each cutoff is fixed on the same development calibration partition under the same benign budget. Record source and attack-family composition and any incompatibility.",
+    "qualification": "For a locked nominee, require the observed recall floor and benign false-alert cap. To support the corresponding claim, require the lower recall interval endpoint and upper false-alert interval endpoint to meet those bounds. For an improvement claim at fixed benign cost, apply the cap to both arms and require the lower paired gain endpoint to meet the minimum gain. Treat unresolved subgroup support or uncertainty as inconclusive."
+  },
+  "uncertainty": {
+    "flow_intervals": "95% Wilson intervals for accuracy, attack recall, and benign false-alert rate. Interpret these as descriptive within-recording summaries.",
+    "paired_group_bootstrap": {
+      "draws": 10000,
+      "seed": 409,
+      "interval": [0.025, 0.975],
+      "minimum_groups": 10,
+      "minimum_benign_bearing_groups": 5,
+      "minimum_attack_bearing_groups": 5,
+      "minimum_valid_draw_share": 0.95,
+      "unit": "Original independently recorded capture group within each testbed. Preserve one-class groups and use identical resampled groups for candidate and comparator.",
+      "sparse_policy": "Metrics with zero class support are unavailable. A degenerate interval or insufficient independent group support yields descriptive results only."
+    }
+  },
+  "metrics": ["confusion_matrix", "accuracy", "balanced_accuracy", "attack_precision", "attack_recall", "attack_f1", "benign_false_alert_rate", "average_precision", "roc_auc", "score_time", "fit_time", "peak_process_memory", "artifact_bytes"]
+}

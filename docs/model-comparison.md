@@ -1,0 +1,19 @@
+# Phase 21 model comparison
+
+Open **Evaluation → Model comparison**. **Development benchmark** shows seven frozen models on the same 702,891 eligible July 7 CIC-IDS2017 flows. This split contains one original recording day. The original deployed primary has no comparable Phase 19 score on that population, so its benchmark entry is unavailable. The results retain their development scope. [Phase 19 results](phase19-evaluation.md)
+
+**Current capture** shows the primary decision and the same seven frozen research models. Select it after uploading a PCAP or compatible flow CSV in **Captures**. The learned candidates are Random Forest, Isolation Forest, thresholded Linear Regression, Logistic Regression, Deep Learning, and Boosted Trees. The seventh research artifact is the always-benign baseline. All candidates use their saved Phase 18 strict `>` cutoffs. When the existing detector supplies primary decisions, the primary comparison uses its known-class, binary, and anomaly model alerts. The report lists the component rules and artifact fingerprints. [Serving workflow](qualified-serving.md) · [Cutoff selection](evaluation-protocol.md)
+
+## Run locally
+
+Use the usual backend and frontend commands from the repository root with a project Python environment and the installed model artifacts. The backend automatically looks for Phase 17 candidates in `data/processed/netraids-candidates-v1`. Set `NETRA_RESEARCH_CANDIDATES_DIR` in the backend terminal if the trusted artifacts are stored elsewhere. Under Compose, place the candidate files in `phase17-candidates` inside the mounted models directory. Each candidate must match the frozen receipt and required package versions. An absent or incompatible artifact appears as unavailable. The benchmark is available from the saved report. [Application startup](../README.md#run-the-applications) · [Candidate artifacts](model-candidates.md)
+
+1. Open **Evaluation** and select **Development benchmark**. Check the eligible rows, accuracy, attack recall, and benign false-alert rates.
+2. Upload your PCAP. Open **Evaluation → Current capture** and check the eligible flows and prediction counts. A labeled CIC-compatible CSV also shows performance metrics when its ground-truth labels are usable.
+3. Open **Population identity and exclusions** to see the capture or split fingerprint and exclusion reasons. **Model fingerprints and operating points** shows each artifact fingerprint, exact cutoff, and confusion counts when available. **Download comparison JSON** saves the displayed report.
+
+The comparison uses compatible TCP or UDP rows with the original protocol and measured counters required by the shared contract. Every scored model uses the same eligible rows. Prediction counts cover all eligible rows. Accuracy uses the labeled eligible subset, recall uses its attack rows, and the false-alert rate uses its benign rows. Unavailable class denominators appear explicitly. A PCAP usually supplies predictions without ground truth. Earlier Phase 5.2 charts and the detector policy remain under **Earlier evaluation and detector policy**. [Shared features](shared-flow-contract.md)
+
+## Verification
+
+The benchmark endpoint reproduces the recorded metrics, thresholds, and model fingerprints for 702,891 eligible development flows. Runtime checks compared all eight model rows with offline scoring on 127 eligible labeled CSV rows from a 128-row July 6 slice. One row was excluded for unsupported protocol. A benign PCAP produced 650 shared eligible flows with matching prediction distributions and no labeled metrics. These runs verify calculation and display inputs. Independent confirmation remains pending. [Managed API tests](../tests/test_model_comparison_api.py) · [Benchmark validation tests](../tests/test_model_comparison_benchmark.py)

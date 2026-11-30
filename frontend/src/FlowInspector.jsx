@@ -16,7 +16,7 @@ function Signal({ name, headline, detail, tone }) {
   );
 }
 
-export default function FlowInspector({ flow, provenance, onClose }) {
+export default function FlowInspector({ flow, provenance, onClose, showPrimary = typeof flow.is_primary_model_alert === "boolean" }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -28,6 +28,7 @@ export default function FlowInspector({ flow, provenance, onClose }) {
   const score = binaryScore(flow);
   const threshold = provenance?.thresholds?.binary_classifier;
   const anomaly = flow.is_anomaly;
+  const primary = flow.is_primary_model_alert;
   const behaviors = BEHAVIORS.filter(([flag]) => flow[flag]).map(([, label]) => label);
   const reasons = typeof flow.behavioral_indicators === "string" && flow.behavioral_indicators !== "none"
     ? flow.behavioral_indicators : null;
@@ -84,6 +85,9 @@ export default function FlowInspector({ flow, provenance, onClose }) {
             </p>
           )}
           <div className="evidence-inspector-signals">
+            {showPrimary && <Signal name="Primary detector"
+              headline={primary === true ? "Alert" : primary === false ? "No alert" : "Unscored"}
+              tone={primary === true ? "warn" : primary === false ? "ok" : undefined} />}
             <Signal name="Random Forest" headline={observed(rfClass)}
               tone={rfClass ? (matchesSignal(flow, "known") ? "danger" : "ok") : undefined}
               detail={rfClass && "Predicts a known traffic class."} />
