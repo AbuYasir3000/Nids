@@ -51,7 +51,14 @@ from src.model_monitoring import compare_shadow_model, load_drift_reference, mea
 from src.model_provenance import describe_detector
 from src.observability import REQUEST_ID_HEADER, RequestObservability
 from src.pcap_converter import convert_pcap_to_csv, normalize_flow_columns
-from src.replay_store import ReplayUnavailable, ReplayWindowNotFound, read_replay, read_replay_window
+from src.replay_store import (
+    ReplayFlowNotFound,
+    ReplayUnavailable,
+    ReplayWindowNotFound,
+    read_replay,
+    read_replay_position,
+    read_replay_window,
+)
 from src.serving_bundle import ServingCatalog, score_capture
 from src.serving_flow_features import serving_flow_features
 from src.serving_registry import ServingRegistry
@@ -938,7 +945,7 @@ def simulate_stream():
     }
 
 
-def _flow_page(path, *, q, signal, event_id, limit, offset):
+def _flow_page(path, *, q, signal, event_id, flow_number, limit, offset):
     if signal not in FLOW_SIGNALS:
         raise HTTPException(
             status_code=422,
@@ -946,7 +953,7 @@ def _flow_page(path, *, q, signal, event_id, limit, offset):
         )
     return query_flows(
         path, q=q, signal=signal, event_id=event_id,
-        limit=limit, offset=offset,
+        flow_number=flow_number, limit=limit, offset=offset,
     )
 
 
@@ -1373,12 +1380,16 @@ def job_flows(
     q: str = Query("", max_length=200),
     signal: str = Query("all"),
     event_id: Optional[str] = Query(None, min_length=1, max_length=100),
+    flow_number: Optional[int] = Query(None, ge=1, le=2_147_483_647),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0, le=2_147_483_647),
     token: str = Depends(_job_token),
 ):
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
-        return _flow_page(path, q=q, signal=signal, event_id=event_id, limit=limit, offset=offset)
+        return _flow_page(
+            path, q=q, signal=signal, event_id=event_id,
+            flow_number=flow_number, limit=limit, offset=offset,
+        )
 
 
 @jobs.get("/{job_id}/events")
@@ -1472,6 +1483,21 @@ def job_replay_window(
 ):
     with job_manager.result_file(token, job_id, ".sqlite3") as path:
         return _replay_window(path, window_index, pages)
+
+
+@jobs.get("/{job_id}/replay/position")
+def job_replay_position(
+    job_id: str,
+    flow_number: int = Query(..., ge=1, le=2_147_483_647),
+    token: str = Depends(_job_token),
+):
+    with job_manager.result_file(token, job_id, ".sqlite3") as path:
+        try:
+            return read_replay_position(path, flow_number)
+        except ReplayUnavailable as exc:
+            raise JobError(409, "Replay is unavailable for this analysis. Analyze the capture again.") from exc
+        except ReplayFlowNotFound as exc:
+            raise JobError(404, "Flow not found in this analysis.") from exc
 
 
 def _job_siem_export(token, job_id):

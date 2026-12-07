@@ -30,6 +30,7 @@ import DetectionPolicy from "./DetectionPolicy.jsx";
 import EvaluationRun from "./EvaluationRun.jsx";
 import FlowEvidence from "./FlowEvidence.jsx";
 import IncidentWorkspace from "./IncidentWorkspace.jsx";
+import InvestigationTrail from "./InvestigationTrail.jsx";
 import IntegrationsWorkspace from "./IntegrationsWorkspace.jsx";
 import JobProgress from "./JobProgress.jsx";
 import ModelBenchmark from "./ModelBenchmark.jsx";
@@ -41,6 +42,7 @@ import SignalCursor from "./SignalCursor.jsx";
 import { completeAnalysis, reviewDraft, setReviewDraft } from "./analysis-view.mjs";
 import useSignalLighting from "./useSignalLighting.js";
 import useAnalysisJobs from "./useAnalysisJobs.js";
+import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
 import "./App.css";
 import "./SignalMotion.css";
 
@@ -128,10 +130,23 @@ export default function App() {
   const [fileError, setFileError] = useState(null);
   const [exportError, setExportError] = useState(null);
   const [initialSignal, setInitialSignal] = useState("all");
+  const [investigation, setInvestigation] = useState(null);
   const {
     job, pendingCapture, busy, progress, error: jobError, maxUploadBytes,
     submit, submitSample, submitFeed, cancel, getAuthHeaders,
   } = useAnalysisJobs({ apiUrl: API_URL, readResponse, onComplete });
+  const trace = investigation?.analysisId === results?.analysis_id && results?.job_id ? investigation : null;
+  const traceVisit = trace ? `${trace.analysisId}:${trace.visit}` : undefined;
+  const position = useEvidencePage(trace ? analysisPath(API_URL, results, "replay/position", {
+    flow_number: trace.flowNumber,
+  }) : null, getAuthHeaders);
+  const linkedReplay = position.data?.window_index != null ? {
+    flowNumber: position.data.flow_number,
+    windowIndex: position.data.window_index,
+    flowOffset: position.data.flow_offset,
+    start: position.data.start,
+  } : null;
+  const traceAvailable = Boolean(results?.job_id && results.evidence_summary?.replay);
 
   // Simulator state
   const [simRunning, setSimRunning] = useState(false);
@@ -274,6 +289,30 @@ export default function App() {
     navigate("forensics");
   };
 
+  const traceFlow = (flow, incident) => {
+    if (!traceAvailable || !Number.isSafeInteger(flow.flow_number) || flow.flow_number < 1) return;
+    setInvestigation((previous) => ({
+      ...(incident ?? (trace?.flowNumber === flow.flow_number ? trace : null)),
+      analysisId: results.analysis_id,
+      flowNumber: flow.flow_number,
+      visit: (previous?.visit ?? 0) + 1,
+    }));
+    navigate("replay");
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
+  const openLinkedEvidence = (tab) => {
+    if (tab === "forensics") setInitialSignal("all");
+    setInvestigation((previous) => previous && { ...previous, visit: previous.visit + 1 });
+    navigate(tab);
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
+  const clearInvestigation = () => {
+    setInvestigation(null);
+    mainRef.current?.focus({ preventScroll: true });
+  };
+
   const openStoryWorkspace = (workspace) => {
     if (workspace === "forensics") inspectSignal("all");
     else navigate(workspace);
@@ -282,6 +321,7 @@ export default function App() {
 
   const viewAnalysis = (capture) => {
     setExportError(null);
+    if (capture.analysis_id !== results?.analysis_id) setInvestigation(null);
     setAnalysisView((view) => ({ ...view, viewed: capture }));
     mainRef.current?.focus({ preventScroll: true });
   };
@@ -392,6 +432,10 @@ export default function App() {
             <h1>{view.name}</h1>
             <p>{view.description}</p>
           </div>
+        )}
+        {trace && ["incidents", "replay", "forensics"].includes(activeTab) && (
+          <InvestigationTrail filename={results.filename} trace={trace} position={position}
+            activeTab={activeTab} onNavigate={openLinkedEvidence} onClear={clearInvestigation} />
         )}
 
         {/* ── 1. DETECTION CONSOLE TAB ── */}
@@ -878,14 +922,15 @@ export default function App() {
             onSubmit={handleImportFeed} onAccepted={() => navigate("console")} readResponse={readResponse} />
         )}
 
-        {activeTab === "replay" && (
-          <ReplayWorkspace apiBase={API_URL} results={results}
+        {activeTab === "replay" && !position.loading && (
+          <ReplayWorkspace key={traceVisit} apiBase={API_URL} results={results} investigation={linkedReplay}
             getAuthHeaders={results?.job_id ? getAuthHeaders : undefined} onChooseCapture={() => navigate("console")} />
         )}
 
         {activeTab === "incidents" && (
-          <IncidentWorkspace apiBase={API_URL} results={results}
+          <IncidentWorkspace key={traceVisit} apiBase={API_URL} results={results} investigation={trace}
             getAuthHeaders={results?.job_id ? getAuthHeaders : undefined} onChooseCapture={() => navigate("console")}
+            onTraceFlow={traceAvailable ? traceFlow : undefined}
             initialReview={initialReview}
             getReviewDraft={(incidentId) => reviewDraft(analysisView, results.analysis_id, incidentId)}
             onReviewDraftChange={(incidentId, draft) => setAnalysisView((view) => setReviewDraft(view, results, incidentId, draft))} />
@@ -893,10 +938,13 @@ export default function App() {
 
         {activeTab === "forensics" && (
           <FlowEvidence
+            key={traceVisit}
             apiBase={API_URL}
             getAuthHeaders={results?.job_id ? getAuthHeaders : undefined}
             results={results}
             initialSignal={initialSignal}
+            trackedFlowNumber={trace?.flowNumber}
+            onTraceFlow={traceAvailable ? traceFlow : undefined}
             onExport={handleExportCSV}
             onChooseCapture={() => navigate("console")}
           />
