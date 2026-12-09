@@ -223,13 +223,13 @@ async function checkMotionFallbacks({ query, send, key, navigate, mouse }) {
       probe.frames += 1;
       clear.apply(this, bounds);
     };
-    window.__netraRadarProbe = probe;
+    window.__argusRadarProbe = probe;
     return true;
   }, radar);
-  const radarFrames = () => query(() => window.__netraRadarProbe.frames);
+  const radarFrames = () => query(() => window.__argusRadarProbe.frames);
   const stopObservingRadar = () => query(() => {
-    window.__netraRadarProbe.stop();
-    delete window.__netraRadarProbe;
+    window.__argusRadarProbe.stop();
+    delete window.__argusRadarProbe;
   });
   await query(() => { window.scrollTo({ top: 0, behavior: "instant" }); });
   await waitFor("the visible reduced-motion radar at the desktop viewport", () => query((selector) => {
@@ -376,7 +376,7 @@ async function measureBrowser({ browser, send, query, key, focus, navigate, capt
     const expected = right ? final : penultimate;
     await query((selector, startIso, firstFlow, count) => {
       const element = document.querySelector(selector);
-      window.__netraReplayTiming = new Promise((resolve) => {
+      window.__argusReplayTiming = new Promise((resolve) => {
         let observer;
         const timeout = setTimeout(() => {
           observer?.disconnect();
@@ -401,11 +401,11 @@ async function measureBrowser({ browser, send, query, key, focus, navigate, capt
       });
     }, scrubber, expected.times[0].iso, expected.flows[0], expected.counts[0]);
     await key(right ? "ArrowRight" : "ArrowLeft");
-    const elapsed = await query(() => window.__netraReplayTiming);
+    const elapsed = await query(() => window.__argusReplayTiming);
     assert(Number.isFinite(elapsed), "Replay latency measurement timed out waiting for synchronized evidence to paint");
     if (index >= 4) latencies.push(elapsed);
   }
-  await query(() => { delete window.__netraReplayTiming; });
+  await query(() => { delete window.__argusReplayTiming; });
 
   const { product, protocolVersion, jsVersion } = await browser.send("Browser.getVersion");
   const viewport = await query(() => ({
@@ -415,7 +415,7 @@ async function measureBrowser({ browser, send, query, key, focus, navigate, capt
   const assets = await query(() => [...document.querySelectorAll('script[type="module"][src], link[rel="stylesheet"][href]')]
     .map((element) => new URL(element.src ?? element.href).pathname));
   console.log(JSON.stringify({
-    kind: "netra_browser_motion_measurement", schema_version: 1,
+    kind: "argus_browser_motion_measurement", schema_version: 1,
     environment: {
       product, protocol_version: protocolVersion, js_version: jsVersion, node_version: process.version, mode: "headless",
       platform: process.platform, os_release: release(), architecture: process.arch, cpu: cpus()[0]?.model, viewport,
@@ -720,7 +720,7 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   assert.equal(Date.parse(initial.times[1].iso) - Date.parse(initial.times[0].iso), 60000, "Replay windows must span one minute");
   assert(initial.flows.length > 0, "The first replay window should have visible flow evidence");
   if (phase22) {
-    await query((selector) => { window.__netraOriginalScrubber = document.querySelector(selector); }, scrubber);
+    await query((selector) => { window.__argusOriginalScrubber = document.querySelector(selector); }, scrubber);
   }
   assert(await focus(scrubber), "The replay slider could not receive keyboard focus");
   await key("ArrowRight");
@@ -731,13 +731,13 @@ async function runSmoke(browser, url, capture, { measure, phase22, phase24 }) {
   if (phase22) {
     assert(await query((selector) => {
       const arrival = document.querySelector(".replay-evidence .analyst-evidence-arrival");
-      return window.__netraOriginalScrubber === document.querySelector(selector) &&
-        document.activeElement === window.__netraOriginalScrubber &&
+      return window.__argusOriginalScrubber === document.querySelector(selector) &&
+        document.activeElement === window.__argusOriginalScrubber &&
         document.querySelector(".replay-evidence")?.dataset.windowIndex === "1" &&
         document.querySelector(".replay-overview")?.dataset.seekDirection === "forward" &&
         arrival?.dataset.direction === "forward" && getComputedStyle(arrival).display === "none";
     }, scrubber), "Replay should retain focus, synchronize the playhead and suppress the decorative animation with reduced motion");
-    await query(() => { delete window.__netraOriginalScrubber; });
+    await query(() => { delete window.__argusOriginalScrubber; });
   }
   assert(await focus(scrubber), "The replay slider could not regain keyboard focus");
   await key("ArrowLeft");
@@ -841,7 +841,7 @@ async function main() {
   const capture = resolve(values.capture);
   assert((await stat(capture)).isFile(), "Capture fixture must be a regular file");
   const executable = await chromeExecutable(values.chrome ?? process.env.CHROME_BIN);
-  const profile = await mkdtemp(join(tmpdir(), "netra-browser-smoke-"));
+  const profile = await mkdtemp(join(tmpdir(), "argus-browser-smoke-"));
   let browser;
   try {
     browser = startChrome(executable, profile);

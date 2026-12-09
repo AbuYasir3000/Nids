@@ -18,7 +18,7 @@ export default function HostedPreview() {
       <header className="topbar">
         <div className="brand-section">
           <div className="brand-logo-badge"><Eye size={20} aria-hidden="true" /></div>
-          <div className="brand-title">NetraIDS</div>
+          <div className="brand-title">ArgusIDS</div>
         </div>
         <nav className="hosted-preview-nav" aria-label="Research preview">
           <a href="#pipeline-story">Pipeline</a>

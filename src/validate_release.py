@@ -1,4 +1,4 @@
-"""Evaluate a frozen NetraIDS release on the pinned external flow corpus."""
+"""Evaluate a frozen ArgusIDS release on the pinned external flow corpus."""
 
 import argparse
 from collections import Counter

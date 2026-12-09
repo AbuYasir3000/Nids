@@ -1,4 +1,4 @@
-"""Fingerprint the release files in a NetraIDS working tree."""
+"""Fingerprint the release files in an ArgusIDS working tree."""
 
 import argparse
 import gzip

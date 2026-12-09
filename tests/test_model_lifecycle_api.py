@@ -16,7 +16,7 @@ from tests.capture_test_support import analyze_capture, issue_job_session
 
 _ACTIVE = "random_forest_v3.joblib"
 _CANDIDATE = "random_forest_v2.joblib"
-_HEADERS = {"X-Netra-Integration-Token": "lifecycle-test-key"}
+_HEADERS = {"X-Argus-Integration-Token": "lifecycle-test-key"}
 _CSV = "Flow Duration,Label\n80,BENIGN\n2500,DDoS\n"
 
 
@@ -63,7 +63,7 @@ class ModelLifecycleApiTests(unittest.IsolatedAsyncioTestCase):
         manager = AnalysisJobManager(results, api._process_analysis_job)
         settings = {
             "detector": self.registry, "job_manager": manager,
-            "INTEGRATION_TOKEN": _HEADERS["X-Netra-Integration-Token"],
+            "INTEGRATION_TOKEN": _HEADERS["X-Argus-Integration-Token"],
         }
         for name, value in settings.items():
             replacement = patch.object(api, name, value)

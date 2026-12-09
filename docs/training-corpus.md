@@ -1,4 +1,4 @@
-# NetraIDS training corpus v1
+# ArgusIDS training corpus v1
 
 Phase 16 builds a reproducible development corpus from the eight original CIC-IDS2017 full-flow CSVs and the qualified March 1 CSE-CIC-IDS2018 CSV. The build plan pins the source files, shared feature contract, recording-day assignments, and training quotas. [Build plan](../benchmarks/training-corpus-v1.json) · [Shared flow contract](shared-flow-contract.md) · [Phase 15 qualification receipts](../benchmarks/shared-flow-contract-v1.reference.json)
 

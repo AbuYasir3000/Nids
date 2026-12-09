@@ -2,7 +2,7 @@ import { deepEqual, equal, match } from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLaunchHandler } from '../lib/launch.js';
 
-const launchUrl = 'https://netraids.example/api/launch';
+const launchUrl = 'https://argusids.example/api/launch';
 const sandboxUrl = 'https://test-sandbox.vercel.run';
 
 function formRequest(key, headers = {}) {
@@ -15,11 +15,11 @@ function formRequest(key, headers = {}) {
 
 function fixture(t, readiness = [true]) {
   const calls = [];
-  const priorKey = process.env.NETRA_HOST_ACCESS_KEY;
-  process.env.NETRA_HOST_ACCESS_KEY = 'test-launch-key';
+  const priorKey = process.env.ARGUS_HOST_ACCESS_KEY;
+  process.env.ARGUS_HOST_ACCESS_KEY = 'test-launch-key';
   t.after(() => {
-    if (priorKey === undefined) delete process.env.NETRA_HOST_ACCESS_KEY;
-    else process.env.NETRA_HOST_ACCESS_KEY = priorKey;
+    if (priorKey === undefined) delete process.env.ARGUS_HOST_ACCESS_KEY;
+    else process.env.ARGUS_HOST_ACCESS_KEY = priorKey;
   });
   const handler = createLaunchHandler({
     async getSandbox(options) {
@@ -68,7 +68,7 @@ test('an already ready backend redirects without launching a second process', as
   equal(result.headers.get('Location'), `${sandboxUrl}/`);
   equal(result.headers.get('Cache-Control'), 'no-store');
   deepEqual(calls, [
-    ['get', { name: 'netraids-live', resume: true }],
+    ['get', { name: 'argusids-live', resume: true }],
     ['domain', 8000],
     ['ready', sandboxUrl],
   ]);
@@ -79,10 +79,10 @@ test('a resumed backend starts detached and only redirects after it becomes read
   const result = await handler(formRequest('test-launch-key'));
   equal(result.status, 303);
   deepEqual(calls, [
-    ['get', { name: 'netraids-live', resume: true }],
+    ['get', { name: 'argusids-live', resume: true }],
     ['domain', 8000],
     ['ready', sandboxUrl],
-    ['command', { cmd: 'bash', args: ['/vercel/sandbox/netraids/start.sh'], detached: true }],
+    ['command', { cmd: 'bash', args: ['/vercel/sandbox/argusids/start.sh'], detached: true }],
     ['ready', sandboxUrl],
     ['ready', sandboxUrl],
   ]);

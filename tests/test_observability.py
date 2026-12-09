@@ -28,7 +28,7 @@ class RequestObservabilityTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
-            with self.assertLogs("uvicorn.error.netra.requests", level="INFO") as logs:
+            with self.assertLogs("uvicorn.error.argus.requests", level="INFO") as logs:
                 responses = await asyncio.gather(*(
                     client.get(
                         f"/jobs/private-job-{index}",
@@ -56,9 +56,9 @@ class RequestObservabilityTests(unittest.IsolatedAsyncioTestCase):
         metrics = observation.prometheus(None, detector_ready=False)
         matched = '{method="GET",route="/jobs/{job_id}",status="200"}'
         unmatched = '{method="OTHER",route="unmatched",status="404"}'
-        self.assertIn(f"netra_http_requests_total{matched} 3\n", metrics)
-        self.assertIn(f"netra_http_request_duration_seconds_count{matched} 3\n", metrics)
-        self.assertIn(f"netra_http_requests_total{unmatched} 1\n", metrics)
+        self.assertIn(f"argus_http_requests_total{matched} 3\n", metrics)
+        self.assertIn(f"argus_http_request_duration_seconds_count{matched} 3\n", metrics)
+        self.assertIn(f"argus_http_requests_total{unmatched} 1\n", metrics)
         for sensitive_value in (
             "private-job", "private-capture.csv", "inbound-id", "secret-session",
             "other-private-path", "CUSTOMMETHOD",
@@ -77,7 +77,7 @@ class RequestObservabilityTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test"
         ) as client:
-            with self.assertLogs("uvicorn.error.netra.requests", level="INFO") as logs:
+            with self.assertLogs("uvicorn.error.argus.requests", level="INFO") as logs:
                 response = await client.get("/error")
 
         self.assertEqual(response.status_code, 500)
@@ -86,7 +86,7 @@ class RequestObservabilityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry["status"], 500)
         self.assertNotIn("sensitive exception details", logs.output[0])
         self.assertIn(
-            'netra_http_requests_total{method="GET",route="/error",status="500"} 1\n',
+            'argus_http_requests_total{method="GET",route="/error",status="500"} 1\n',
             observation.prometheus(None, detector_ready=False),
         )
 
@@ -179,10 +179,10 @@ class JobObservabilityTests(unittest.TestCase):
                 self.assertGreater(snapshot["duration_seconds_sum"], 0)
 
                 metrics = RequestObservability().prometheus(snapshot, detector_ready=True)
-                self.assertIn("netra_detector_ready 1\n", metrics)
-                self.assertIn("netra_analysis_capacity 2\n", metrics)
+                self.assertIn("argus_detector_ready 1\n", metrics)
+                self.assertIn("argus_analysis_capacity 2\n", metrics)
                 for state in ("completed", "failed", "canceled"):
-                    self.assertIn(f'netra_analysis_outcomes_total{{state="{state}"}} 1\n', metrics)
+                    self.assertIn(f'argus_analysis_outcomes_total{{state="{state}"}} 1\n', metrics)
                 for sensitive_value in (token, first, second, third, "private-capture.csv"):
                     self.assertNotIn(sensitive_value, metrics)
             finally:

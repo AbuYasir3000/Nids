@@ -1,4 +1,4 @@
-"""Require a host access key before reaching the NetraIDS Sandbox deployment."""
+"""Require a host access key before reaching the ArgusIDS Sandbox deployment."""
 
 import hashlib
 import hmac
@@ -17,7 +17,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from api import app as detector_app
 from api import readiness
 
-COOKIE_NAME = "__Host-netra-access"
+COOKIE_NAME = "__Host-argus-access"
 SESSION_SECONDS = 45 * 60
 MAX_LOGIN_BYTES = 2048
 LOGIN_HEADERS = {
@@ -33,7 +33,7 @@ def _login_page(*, error: bool = False) -> HTMLResponse:
         f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NetraIDS access</title>
+<title>ArgusIDS access</title>
 <style>
   html {{ color-scheme: dark; font: 1rem system-ui; background: #0d1424; color: #f2f6ff; }}
   body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; }}
@@ -45,7 +45,7 @@ def _login_page(*, error: bool = False) -> HTMLResponse:
     border: 1px solid #60708f; border-radius: .4rem; }}
   button {{ color: #09151a; background: #75e4d8; font-weight: 700; cursor: pointer; }}
 </style></head>
-<body><main><h1>NetraIDS</h1>
+<body><main><h1>ArgusIDS</h1>
 <p>Enter your access key to open this analysis workspace.</p>
 {message}
 <form action="/_host/session" method="post">
@@ -83,7 +83,7 @@ class SandboxAccessGate:
 
     def _sign(self, payload: str) -> str:
         return hmac.new(
-            self.access_key, b"netraids-sandbox-access-v1:" + payload.encode("ascii"), hashlib.sha256,
+            self.access_key, b"argusids-sandbox-access-v1:" + payload.encode("ascii"), hashlib.sha256,
         ).hexdigest()
 
     def _authorized(self, connection: HTTPConnection) -> bool:
@@ -148,4 +148,4 @@ class SandboxAccessGate:
         await response(scope, receive, private_send)
 
 
-app = SandboxAccessGate(detector_app, readiness, access_key=os.getenv("NETRA_HOST_ACCESS_KEY", ""))
+app = SandboxAccessGate(detector_app, readiness, access_key=os.getenv("ARGUS_HOST_ACCESS_KEY", ""))

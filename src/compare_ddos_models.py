@@ -21,7 +21,7 @@ from sklearn.model_selection import train_test_split
 
 
 # ============================================================
-# SENTINELAI: BASELINE VS DDoS-AUGMENTED MODEL
+# ARGUSIDS: BASELINE VS DDoS-AUGMENTED MODEL
 # ============================================================
 
 RANDOM_STATE = 42
@@ -265,7 +265,7 @@ def main():
     started = time.time()
 
     print("=" * 65)
-    print("SENTINELAI DDoS MODEL COMPARISON")
+    print("ARGUSIDS DDoS MODEL COMPARISON")
     print("=" * 65)
 
     other_paths, ddos_path = find_capture_files()

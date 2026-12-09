@@ -297,7 +297,7 @@ def convert_pcap_to_csv(input_path, output_path):
     if parsed_header is not None and parsed_header[2] == 276:
         with tempfile.NamedTemporaryFile(
             suffix=".pcap",
-            prefix="sentinelai_ethernet_",
+            prefix="argus_ethernet_",
             dir=input_path.parent,
             delete=False,
         ) as normalized:

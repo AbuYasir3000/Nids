@@ -69,7 +69,7 @@ def apply():
     from cicflowmeter.features.packet_time import PacketTime
 
     with _PATCH_LOCK:
-        if getattr(Flow, "_netra_compat_applied", False):
+        if getattr(Flow, "_argus_compat_applied", False):
             return
         original_init = Flow.__init__
         original_add = Flow.add_packet
@@ -109,4 +109,4 @@ def apply():
         PacketLength.get_header_length = header_length
         FlowBytes._header_size = flow_header_size
         PacketTime.get_timestamp = timestamp
-        Flow._netra_compat_applied = True
+        Flow._argus_compat_applied = True

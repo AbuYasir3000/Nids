@@ -1,4 +1,4 @@
-# NetraIDS operator guide
+# ArgusIDS operator guide
 
 The Compose deployment serves the dashboard and analysis API from one address. Use the synthetic demo to check installation and practice the workflow. Use the frozen release with trusted model artifacts when you need results tied to a specific version and evaluation.
 
@@ -8,20 +8,20 @@ Run these commands from the repository root with Docker running. The demo check 
 
 ```bash
 mkdir -p data/processed
-netra_demo_dir="$(mktemp -d "$PWD/data/processed/netra-demo-XXXXXX")"
-netra_demo_project="$(basename "$netra_demo_dir" | tr '[:upper:]' '[:lower:]')"
-python3.13 -m venv "$netra_demo_dir/venv"
-netra_demo_python="$netra_demo_dir/venv/bin/python"
-"$netra_demo_python" -m pip install --only-binary=:all: -r requirements-benchmark.txt
-"$netra_demo_python" scripts/deployment_smoke.py fixture "$netra_demo_dir/fixture"
-chmod a+rx "$netra_demo_dir/fixture/models"
-chmod a+r "$netra_demo_dir/fixture/models/"*.joblib
+argus_demo_dir="$(mktemp -d "$PWD/data/processed/argus-demo-XXXXXX")"
+argus_demo_project="$(basename "$argus_demo_dir" | tr '[:upper:]' '[:lower:]')"
+python3.13 -m venv "$argus_demo_dir/venv"
+argus_demo_python="$argus_demo_dir/venv/bin/python"
+"$argus_demo_python" -m pip install --only-binary=:all: -r requirements-benchmark.txt
+"$argus_demo_python" scripts/deployment_smoke.py fixture "$argus_demo_dir/fixture"
+chmod a+rx "$argus_demo_dir/fixture/models"
+chmod a+r "$argus_demo_dir/fixture/models/"*.joblib
 
-export NETRA_MODELS_DIR="$netra_demo_dir/fixture/models"
-export NETRA_PORT=18000
-netra_demo_url="http://127.0.0.1:$NETRA_PORT"
-docker compose -p "$netra_demo_project" up --build --wait --wait-timeout 90
-printf 'Dashboard: %s\nCapture: %s\n' "$netra_demo_url" "$netra_demo_dir/fixture/capture.csv"
+export ARGUS_MODELS_DIR="$argus_demo_dir/fixture/models"
+export ARGUS_PORT=18000
+argus_demo_url="http://127.0.0.1:$ARGUS_PORT"
+docker compose -p "$argus_demo_project" up --build --wait --wait-timeout 90
+printf 'Dashboard: %s\nCapture: %s\n' "$argus_demo_url" "$argus_demo_dir/fixture/capture.csv"
 ```
 
 The generated Random Forest and Isolation Forest use a small synthetic training set and two features. The fixture contains eight labeled flows in three UTC minutes. The optional binary classifier and per-capture three-model comparison bundle require their own artifacts. The independent evaluation uses the frozen release artifacts and separately sourced captures. [Independent release validation](../README.md#independent-release-validation), [release evidence](../release/README.md).
@@ -37,18 +37,18 @@ Open the dashboard and use the generated CSV to check the workflow.
 Run the automated checks in the same terminal. The browser smoke uses a fresh Chrome profile. Set `CHROME_BIN` if your browser executable is outside the locations the script searches.
 
 ```bash
-node scripts/browser_smoke.mjs --url "$netra_demo_url" \
-  --capture "$netra_demo_dir/fixture/capture.csv"
-"$netra_demo_python" scripts/deployment_smoke.py load --url "$netra_demo_url" \
-  --capture "$netra_demo_dir/fixture/capture.csv" --session-file "$netra_demo_dir/session.json"
-docker compose -p "$netra_demo_project" restart app
-"$netra_demo_python" scripts/deployment_smoke.py recover --url "$netra_demo_url" \
-  --capture "$netra_demo_dir/fixture/capture.csv" --session-file "$netra_demo_dir/session.json"
+node scripts/browser_smoke.mjs --url "$argus_demo_url" \
+  --capture "$argus_demo_dir/fixture/capture.csv"
+"$argus_demo_python" scripts/deployment_smoke.py load --url "$argus_demo_url" \
+  --capture "$argus_demo_dir/fixture/capture.csv" --session-file "$argus_demo_dir/session.json"
+docker compose -p "$argus_demo_project" restart app
+"$argus_demo_python" scripts/deployment_smoke.py recover --url "$argus_demo_url" \
+  --capture "$argus_demo_dir/fixture/capture.csv" --session-file "$argus_demo_dir/session.json"
 ```
 
 Chrome checks the real upload, accessible control names, keyboard focus, linked evidence, replay, reduced motion, and the compact layout. The load check reports submitted, completed, and backpressured jobs. HTTP 429 is expected when the queue reaches capacity. Recovery checks that the prior private session is rejected and a fresh upload can reach replay. For another load and recovery check, choose a fresh session-file path. Treat that file as private while the deployment that issued it is running.
 
-Stop the demo with `docker compose -p "$netra_demo_project" down`. The generated fixture remains in its local directory.
+Stop the demo with `docker compose -p "$argus_demo_project" down`. The generated fixture remains in its local directory.
 
 ## Start a frozen release
 
@@ -57,21 +57,21 @@ Use the source bundle that accompanies the release manifest. Obtain the matching
 Stage the approved bundle in a fresh directory. Compose mounts it read-only at `/app/models`. Supply the Random Forest and `isolation_forest.joblib` identified by the manifest, along with any optional artifacts it lists. The copy sets read access for the non-root container account.
 
 ```bash
-netra_trusted_models="/absolute/path/to/approved-models"
-netra_release_manifest="/absolute/path/to/release-manifest.json"
+argus_trusted_models="/absolute/path/to/approved-models"
+argus_release_manifest="/absolute/path/to/release-manifest.json"
 mkdir -p "$PWD/models"
-export NETRA_MODELS_DIR="$(mktemp -d "$PWD/models/netra-release-XXXXXX")"
-chmod a+rx "$NETRA_MODELS_DIR"
-for artifact in "$netra_trusted_models/"*.joblib; do
-  install -m 0644 "$artifact" "$NETRA_MODELS_DIR/"
+export ARGUS_MODELS_DIR="$(mktemp -d "$PWD/models/argus-release-XXXXXX")"
+chmod a+rx "$ARGUS_MODELS_DIR"
+for artifact in "$argus_trusted_models/"*.joblib; do
+  install -m 0644 "$artifact" "$ARGUS_MODELS_DIR/"
 done
-netra_release_project="$(basename "$NETRA_MODELS_DIR" | tr '[:upper:]' '[:lower:]')"
-export NETRA_PORT=8000
+argus_release_project="$(basename "$ARGUS_MODELS_DIR" | tr '[:upper:]' '[:lower:]')"
+export ARGUS_PORT=8000
 
-python3.13 scripts/freeze_release.py verify --manifest "$netra_release_manifest" \
-  --models-dir "$NETRA_MODELS_DIR" &&
-  docker compose -p "$netra_release_project" up --build --wait --wait-timeout 90 &&
-  curl -fsS "http://127.0.0.1:$NETRA_PORT/readyz"
+python3.13 scripts/freeze_release.py verify --manifest "$argus_release_manifest" \
+  --models-dir "$ARGUS_MODELS_DIR" &&
+  docker compose -p "$argus_release_project" up --build --wait --wait-timeout 90 &&
+  curl -fsS "http://127.0.0.1:$ARGUS_PORT/readyz"
 ```
 
 The fresh Compose project starts with an empty lifecycle registry. If you operate an existing deployment, preserve its registry and check the selected artifact in **Model lifecycle** before analyzing the release verification capture. Compare the artifact fingerprints and policy shown in the capture’s evaluation JSON with the release evidence. An artifact change or promotion calls for a new release record when you want the updated deployment to have its own independent validation.
@@ -93,11 +93,11 @@ The default Compose deployment supports manual uploads and downloadable findings
 Create a host directory for finalized flow CSVs and generate a token in the terminal you use to start Compose.
 
 ```bash
-export NETRA_OPERATOR_FEED="$PWD/data/processed/operator-feed"
-install -d -m 0755 "$NETRA_OPERATOR_FEED"
-export NETRA_INTEGRATION_TOKEN="$(python3.13 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export ARGUS_OPERATOR_FEED="$PWD/data/processed/operator-feed"
+install -d -m 0755 "$ARGUS_OPERATOR_FEED"
+export ARGUS_INTEGRATION_TOKEN="$(python3.13 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 # On macOS, copy the token for the dashboard’s Operator token field.
-printf '%s' "$NETRA_INTEGRATION_TOKEN" | pbcopy
+printf '%s' "$ARGUS_INTEGRATION_TOKEN" | pbcopy
 ```
 
 Save this override as `data/processed/compose.operator.yaml`. It adds a read-only feed mount and puts the outbox on the existing persistent data volume. [Compose file merge rules](https://docs.docker.com/reference/compose-file/merge/).
@@ -106,12 +106,12 @@ Save this override as `data/processed/compose.operator.yaml`. It adds a read-onl
 services:
   app:
     environment:
-      NETRA_INTEGRATION_TOKEN: ${NETRA_INTEGRATION_TOKEN:?Set the operator token}
-      NETRA_FLOW_FEED_DIR: /app/feed
-      NETRA_SIEM_OUTBOX_DIR: /var/lib/netra/siem-outbox
+      ARGUS_INTEGRATION_TOKEN: ${ARGUS_INTEGRATION_TOKEN:?Set the operator token}
+      ARGUS_FLOW_FEED_DIR: /app/feed
+      ARGUS_SIEM_OUTBOX_DIR: /var/lib/argus/siem-outbox
     volumes:
       - type: bind
-        source: ${NETRA_OPERATOR_FEED:?Set the operator feed path}
+        source: ${ARGUS_OPERATOR_FEED:?Set the operator feed path}
         target: /app/feed
         read_only: true
         bind:
@@ -121,24 +121,24 @@ services:
 Applying the configuration can recreate the API process and expire active capture sessions. Export required results first. Use the same release project, models directory, and port as the deployment you are updating.
 
 ```bash
-netra_operator_override="data/processed/compose.operator.yaml"
-docker compose -p "$netra_release_project" -f compose.yaml -f "$netra_operator_override" up -d --wait
-docker compose -p "$netra_release_project" -f compose.yaml -f "$netra_operator_override" \
-  exec app mkdir -p /var/lib/netra/siem-outbox
+argus_operator_override="data/processed/compose.operator.yaml"
+docker compose -p "$argus_release_project" -f compose.yaml -f "$argus_operator_override" up -d --wait
+docker compose -p "$argus_release_project" -f compose.yaml -f "$argus_operator_override" \
+  exec app mkdir -p /var/lib/argus/siem-outbox
 ```
 
 - **Import snapshots.** Write a finished CIC-compatible CSV to the feed by renaming it into the directory and make it readable to the container account. Enter the token in **Integrations**, select **Load snapshots**, then choose **Import**. The current session reuses a completed analysis for a byte-identical snapshot.
-- **Publish findings.** On a completed private analysis, select **Publish to SIEM outbox** with the token. A local collector with read access can ingest the finished `netra-*.ndjson` files and deduplicate using `event_id`. Keep files in the outbox according to your retention policy so repeat publishes can return the existing receipt.
+- **Publish findings.** On a completed private analysis, select **Publish to SIEM outbox** with the token. A local collector with read access can ingest the finished `argus-*.ndjson` files and deduplicate using `event_id`. Keep files in the outbox according to your retention policy so repeat publishes can return the existing receipt.
 - **Review model changes.** In **Model lifecycle**, inspect the active artifact, revision, and capture monitoring. Supply the token to **Load operator controls**, select an installed Random Forest candidate, and enter a reason to **Save shadow selection**. Analyze a fresh capture to compare the models on the same flows. The active model still supplies findings. Promote or roll back with a recorded reason after your review, then confirm the revision and artifact fingerprint. A completed capture retains the model revision it used during analysis.
 
 ## Check health and recover
 
 ```bash
-netra_url="http://127.0.0.1:${NETRA_PORT:-8000}"
-curl -sS -i "$netra_url/livez"
-curl -sS -i "$netra_url/readyz"
-curl -fsS "$netra_url/metrics"
-docker compose -p "$netra_release_project" logs --tail 100 app
+argus_url="http://127.0.0.1:${ARGUS_PORT:-8000}"
+curl -sS -i "$argus_url/livez"
+curl -sS -i "$argus_url/readyz"
+curl -fsS "$argus_url/metrics"
+docker compose -p "$argus_release_project" logs --tail 100 app
 ```
 
 | Symptom | Check |
@@ -152,4 +152,4 @@ docker compose -p "$netra_release_project" logs --tail 100 app
 
 Match the response’s `X-Request-ID` to the structured request record in the service logs. Metrics show request durations, queue capacity, and job outcomes. Those metrics reset when the API process restarts. Refreshing a browser tab can reconnect to its current private analysis while that process is running.
 
-`docker compose down` stops the service and retains named volumes. In Compose, the model lifecycle registry and configuration’s SIEM outbox live on the `netra-data` volume. Preserve that volume for recovery and handle capture and export retention separately. The Compose port is bound to loopback for local use.
+`docker compose down` stops the service and retains named volumes. In Compose, the model lifecycle registry and configuration’s SIEM outbox live on the `argus-data` volume. Preserve that volume for recovery and handle capture and export retention separately. The Compose port is bound to loopback for local use.

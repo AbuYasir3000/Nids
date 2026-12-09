@@ -1,4 +1,4 @@
-# NetraIDS Phase 18 evaluation protocol
+# ArgusIDS Phase 18 evaluation protocol
 
 The protocol was recorded on November 26, 2026 at 17:57 India Standard Time before the new candidates scored a holdout. Phase 17’s fixed-cutoff diagnostics on July 6 were already available. The protocol pins the corpus, candidate artifacts, dataset inventory, and sealed external families. [Frozen protocol](../benchmarks/evaluation-protocol-v1.json) · [Calibration receipt](../benchmarks/calibration-selection-v1.reference.json)
 
@@ -36,7 +36,7 @@ Every learned candidate met the benign budget. Zero met the recall requirement, 
 From the repository root, use the Phase 17 Python environment and the saved Phase 16 and 17 directories.
 
 ```bash
-VECLIB_MAXIMUM_THREADS=1 LOKY_MAX_CPU_COUNT=1 "$HOME/.venvs/netraids/bin/python" \
+VECLIB_MAXIMUM_THREADS=1 LOKY_MAX_CPU_COUNT=1 "$HOME/.venvs/argusids/bin/python" \
   -m src.select_operating_points \
   --corpus-dir data/processed/netraids-corpus-v1 \
   --candidates-dir data/processed/netraids-candidates-v1 \

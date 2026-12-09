@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 const source = readFileSync(new URL("./useAnalysisJobs.js", import.meta.url), "utf8")
   .replace(/^import .* from "react";\n/, "")
   .replace("export default function", "function");
-const storageKey = "netra-analysis-session:";
+const storageKey = "argus-analysis-session:";
 const owner = "fixture-session";
 const submissionId = "180de876-7f83-48ea-b837-304f284a9e8c";
 const file = { name: "capture.csv", size: 64, lastModified: 3000 };

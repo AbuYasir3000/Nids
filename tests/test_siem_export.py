@@ -59,7 +59,7 @@ class SiemExportTests(unittest.TestCase):
             "schema_version", "event_type", "event_id", "kind", "flow_count", "signals", "window_start",
         }
         self.assertTrue(all(set(row) == expected_fields for row in rows))
-        self.assertTrue(all(row["schema_version"] == 1 and row["event_type"] == "netra.incident" for row in rows))
+        self.assertTrue(all(row["schema_version"] == 1 and row["event_type"] == "argus.incident" for row in rows))
         self.assertEqual([row["kind"] for row in rows], ["model_window", "single_flow"])
         self.assertEqual([row["signals"] for row in rows], [{"known": 3, "binary": 2}, {"anomaly": 1}])
         self.assertEqual([row["window_start"] for row in rows], ["2026-11-23T15:20:00Z", "2026-11-23T14:32:00Z"])
@@ -131,7 +131,7 @@ class SiemExportTests(unittest.TestCase):
 
     def test_existing_conflict_or_symlink_is_never_replaced(self):
         export = self._one_incident()
-        path = self.outbox / f"netra-{export.export_id}.ndjson"
+        path = self.outbox / f"argus-{export.export_id}.ndjson"
         path.write_bytes(b"x" * len(export.content))
         with self.assertRaises(SiemExportError) as conflict:
             publish_siem_export(self.outbox, export)

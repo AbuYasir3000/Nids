@@ -46,7 +46,7 @@ import useEvidencePage, { analysisPath } from "./useEvidencePage.js";
 import "./App.css";
 import "./SignalMotion.css";
 
-const APP_NAME = "NetraIDS";
+const APP_NAME = "ArgusIDS";
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
 const ThroughputChart = lazy(() => import("./ThroughputChart.jsx"));
 const VIEWS = [
@@ -89,7 +89,7 @@ function useClock() {
 
 function getInitialTheme() {
   try {
-    const saved = localStorage.getItem("netra-theme");
+    const saved = localStorage.getItem("argus-theme");
     if (saved === "light" || saved === "dark") return saved;
   } catch { /* storage unavailable */ }
   return "dark";
@@ -167,7 +167,7 @@ export default function App() {
   // Apply theme class
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
-    try { localStorage.setItem("netra-theme", theme); } catch { /* ignore */ }
+    try { localStorage.setItem("argus-theme", theme); } catch { /* ignore */ }
   }, [theme]);
 
   const checkApi = useCallback(async (signal) => {
@@ -344,7 +344,7 @@ export default function App() {
       return;
     }
     link.href = objectUrl ?? url;
-    link.download = `netra_detection_${results.analysis_id || "report"}.csv`;
+    link.download = `argus_detection_${results.analysis_id || "report"}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

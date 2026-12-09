@@ -1,4 +1,4 @@
-"""Check the frozen NetraIDS release over its isolated localhost origin."""
+"""Check the frozen ArgusIDS release over its isolated localhost origin."""
 import argparse
 import csv
 from datetime import datetime, timezone
@@ -154,7 +154,7 @@ def run(args):
     serving = request("/models/serving/status")
     assert serving["available"] and not serving["active"] and not serving["shadow"]
     assert not serving["qualification"]["eligible"]
-    operator = {"X-Netra-Integration-Token": os.environ["NETRA_INTEGRATION_TOKEN"]}
+    operator = {"X-Argus-Integration-Token": os.environ["ARGUS_INTEGRATION_TOKEN"]}
     request("/models/serving", 403)
     assert request("/models/serving", headers=operator)["revision"] == 0
     change = {"actor": "Isolated release verifier", "reason": "Verify the frozen promotion gate"}

@@ -258,7 +258,7 @@ export default function ModelLifecycleWorkspace({ apiBase, results, readResponse
   useEffect(() => () => activeRequest.current?.abort(), []);
 
   function fetchOperator(suffix, signal, payload) {
-    const headers = { "X-Netra-Integration-Token": token };
+    const headers = { "X-Argus-Integration-Token": token };
     if (payload) headers["Content-Type"] = "application/json";
     return fetch(`${apiBase}/models/lifecycle${suffix}`, {
       headers, signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT)]),
@@ -350,7 +350,7 @@ export default function ModelLifecycleWorkspace({ apiBase, results, readResponse
                 <LifecycleHistory history={registry.history} />
               </>}
             </>
-          ) : <p className="lifecycle-muted">Set <code>NETRA_INTEGRATION_TOKEN</code> on the backend to enable operator controls.</p>}
+          ) : <p className="lifecycle-muted">Set <code>ARGUS_INTEGRATION_TOKEN</code> on the backend to enable operator controls.</p>}
         </section>
       )}
       <QualifiedServingPanel apiBase={apiBase} token={token} operatorTokenConfigured={status.data?.operator_token_required}

@@ -117,7 +117,7 @@ class ServingRegistry:
         try:
             self.state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.state_path.parent,
-                                    prefix=".netra-serving-", suffix=".tmp", delete=False) as output:
+                                    prefix=".argus-serving-", suffix=".tmp", delete=False) as output:
                 staged = Path(output.name)
                 json.dump(state, output, indent=2, ensure_ascii=False, allow_nan=False)
                 output.write("\n")

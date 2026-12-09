@@ -24,5 +24,5 @@ test("prediction counts distinguish an observed zero from an unavailable decisio
 });
 
 test("comparison downloads have a path-safe name tied to the displayed population", () => {
-  assert.equal(comparisonFilename({ scope: "upload", population: { id: "../A capture" } }), "netra-model-comparison-A-capture.json");
+  assert.equal(comparisonFilename({ scope: "upload", population: { id: "../A capture" } }), "argus-model-comparison-A-capture.json");
 });

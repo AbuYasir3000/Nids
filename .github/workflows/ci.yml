@@ -1,4 +1,4 @@
-name: NetraIDS CI
+name: ArgusIDS CI
 
 on:
   push:
@@ -15,9 +15,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      COMPOSE_PROJECT_NAME: netra-ci
-      NETRA_PORT: "18000"
-      NETRA_SMOKE_URL: http://127.0.0.1:18000
+      COMPOSE_PROJECT_NAME: argus-ci
+      ARGUS_PORT: "18000"
+      ARGUS_SMOKE_URL: http://127.0.0.1:18000
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -46,39 +46,39 @@ jobs:
           VITE_API_URL="" npm --prefix frontend run build
       - name: Generate deployment fixture
         run: |
-          python scripts/deployment_smoke.py fixture "$RUNNER_TEMP/netra-smoke"
-          chmod a+rx "$RUNNER_TEMP/netra-smoke/models"
-          chmod a+r "$RUNNER_TEMP/netra-smoke/models/"*.joblib
-          echo "NETRA_MODELS_DIR=$RUNNER_TEMP/netra-smoke/models" >> "$GITHUB_ENV"
+          python scripts/deployment_smoke.py fixture "$RUNNER_TEMP/argus-smoke"
+          chmod a+rx "$RUNNER_TEMP/argus-smoke/models"
+          chmod a+r "$RUNNER_TEMP/argus-smoke/models/"*.joblib
+          echo "ARGUS_MODELS_DIR=$RUNNER_TEMP/argus-smoke/models" >> "$GITHUB_ENV"
 
       - name: Verify release freeze and packaging
         run: |
-          python scripts/freeze_release.py freeze --models-dir "$NETRA_MODELS_DIR" \
-            --output "$RUNNER_TEMP/netra-smoke/manifest.json"
-          python scripts/freeze_release.py verify --models-dir "$NETRA_MODELS_DIR" \
-            --manifest "$RUNNER_TEMP/netra-smoke/manifest.json"
-          python scripts/freeze_release.py bundle --models-dir "$NETRA_MODELS_DIR" \
-            --manifest "$RUNNER_TEMP/netra-smoke/manifest.json" \
-            --output "$RUNNER_TEMP/netra-smoke/source.tar.gz"
+          python scripts/freeze_release.py freeze --models-dir "$ARGUS_MODELS_DIR" \
+            --output "$RUNNER_TEMP/argus-smoke/manifest.json"
+          python scripts/freeze_release.py verify --models-dir "$ARGUS_MODELS_DIR" \
+            --manifest "$RUNNER_TEMP/argus-smoke/manifest.json"
+          python scripts/freeze_release.py bundle --models-dir "$ARGUS_MODELS_DIR" \
+            --manifest "$RUNNER_TEMP/argus-smoke/manifest.json" \
+            --output "$RUNNER_TEMP/argus-smoke/source.tar.gz"
 
       - name: Build and start a clean deployment
         run: docker compose up --build --wait --wait-timeout 90
       - name: Check browser and accessibility
         run: |
           export CHROME_BIN="$(command -v google-chrome)"
-          node scripts/browser_smoke.mjs --url "$NETRA_SMOKE_URL" \
-            --capture "$RUNNER_TEMP/netra-smoke/capture.csv"
+          node scripts/browser_smoke.mjs --url "$ARGUS_SMOKE_URL" \
+            --capture "$RUNNER_TEMP/argus-smoke/capture.csv"
       - name: Check concurrent capture analysis
         run: |
-          python scripts/deployment_smoke.py load --url "$NETRA_SMOKE_URL" \
-            --capture "$RUNNER_TEMP/netra-smoke/capture.csv" \
-            --session-file "$RUNNER_TEMP/netra-smoke/session.json"
+          python scripts/deployment_smoke.py load --url "$ARGUS_SMOKE_URL" \
+            --capture "$RUNNER_TEMP/argus-smoke/capture.csv" \
+            --session-file "$RUNNER_TEMP/argus-smoke/session.json"
       - name: Restart and verify recovery
         run: |
           docker compose restart app
-          python scripts/deployment_smoke.py recover --url "$NETRA_SMOKE_URL" \
-            --capture "$RUNNER_TEMP/netra-smoke/capture.csv" \
-            --session-file "$RUNNER_TEMP/netra-smoke/session.json"
+          python scripts/deployment_smoke.py recover --url "$ARGUS_SMOKE_URL" \
+            --capture "$RUNNER_TEMP/argus-smoke/capture.csv" \
+            --session-file "$RUNNER_TEMP/argus-smoke/session.json"
       - name: Show deployment logs
         if: failure()
         run: docker compose logs --no-color

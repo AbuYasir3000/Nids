@@ -8,15 +8,15 @@ mkdir -p state/feed state/outbox
 exec 9>state/server.lock
 flock -n 9 || exit 0
 
-export NETRA_HOST_ACCESS_KEY="$(<state/host-key)"
-export NETRA_INTEGRATION_TOKEN="$(<state/operator-key)"
-export NETRA_FRONTEND_DIR="$app_dir/frontend/dist"
-export NETRA_SERVING_BUNDLE_DIR="$app_dir/data/processed/netraids-serving-v1"
-export NETRA_MODEL_LIFECYCLE_STATE="$app_dir/state/lifecycle-v1.json"
-export NETRA_SERVING_STATE="$app_dir/state/serving-v1.json"
-export NETRA_FLOW_FEED_DIR="$app_dir/state/feed"
-export NETRA_SIEM_OUTBOX_DIR="$app_dir/state/outbox"
-export NETRA_RESULTS_DIR="/tmp/netraids-results"
+export ARGUS_HOST_ACCESS_KEY="$(<state/host-key)"
+export ARGUS_INTEGRATION_TOKEN="$(<state/operator-key)"
+export ARGUS_FRONTEND_DIR="$app_dir/frontend/dist"
+export ARGUS_SERVING_BUNDLE_DIR="$app_dir/data/processed/netraids-serving-v1"
+export ARGUS_MODEL_LIFECYCLE_STATE="$app_dir/state/lifecycle-v1.json"
+export ARGUS_SERVING_STATE="$app_dir/state/serving-v1.json"
+export ARGUS_FLOW_FEED_DIR="$app_dir/state/feed"
+export ARGUS_SIEM_OUTBOX_DIR="$app_dir/state/outbox"
+export ARGUS_RESULTS_DIR="/tmp/argusids-results"
 export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 
-REPLAY_VERSION = "netra-capture-replay-v1"
+REPLAY_VERSION = "argus-capture-replay-v1"
 _ALERT_BITS = 63
 _NANOS_PER_SECOND = 1_000_000_000
 _SECONDS_PER_MINUTE = 60

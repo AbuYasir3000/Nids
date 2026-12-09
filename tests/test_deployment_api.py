@@ -29,7 +29,7 @@ class DeploymentTests(IsolatedAsyncioTestCase):
             "detector": False, "analysis_worker": True, "results_storage": False, "frontend": False,
         })
         self.assertEqual(metrics.status_code, 200)
-        self.assertIn("netra_detector_ready 0", metrics.text)
+        self.assertIn("argus_detector_ready 0", metrics.text)
         self.assertNotIn("Unpublished model path", ready.text + metrics.text)
         for response in (live, ready, metrics):
             self.assertEqual(response.headers["Cache-Control"], "no-store")
@@ -39,7 +39,7 @@ class DeploymentTests(IsolatedAsyncioTestCase):
         transport = ASGITransport(app=api.app, raise_app_exceptions=False)
         with patch.object(api, "_detector_snapshot", side_effect=RuntimeError("private detail")):
             async with AsyncClient(transport=transport, base_url="http://test") as client:
-                with self.assertLogs("uvicorn.error.netra.requests", level="INFO") as logs:
+                with self.assertLogs("uvicorn.error.argus.requests", level="INFO") as logs:
                     response = await client.get("/readyz")
 
         self.assertEqual(response.status_code, 500)

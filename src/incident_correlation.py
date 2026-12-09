@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 
-CORRELATION_VERSION = "netra-incident-correlation-v1"
+CORRELATION_VERSION = "argus-incident-correlation-v1"
 _LEGACY_MODEL_SIGNALS = ("known", "binary", "anomaly")
 _SIGNALS = (*_LEGACY_MODEL_SIGNALS, "source", "multiport", "target", "primary")
 _METADATA_COLUMNS = ("source_ip", "destination_ip", "window_start", "timestamp")

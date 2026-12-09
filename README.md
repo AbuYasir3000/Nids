@@ -1,4 +1,4 @@
-# Hybrid AI Network Intrusion Detection System
+# ArgusIDS — Hybrid AI Network Intrusion Detection System
 
 A final year project that explores supervised and anomaly based detection on network flow records from the CIC-IDS2017 dataset. The project contains a Random Forest classifier, an Isolation Forest anomaly detector, offline evaluation scripts, a FastAPI service, and a React dashboard.
 
@@ -135,15 +135,15 @@ npm run dev
 The container serves the production dashboard and API together at `http://127.0.0.1:8000`. Docker builds the frontend from its npm lockfile and installs the pinned Python runtime and PCAP dependencies. Start from the repository root with Docker Compose v2 and trusted model artifacts already in `models/`.
 
 ```bash
-export NETRA_MODELS_DIR="$PWD/models/deployment"
-install -d -m 0755 "$NETRA_MODELS_DIR"
+export ARGUS_MODELS_DIR="$PWD/models/deployment"
+install -d -m 0755 "$ARGUS_MODELS_DIR"
 for artifact in models/*.joblib; do
-  install -m 0644 "$artifact" "$NETRA_MODELS_DIR/"
+  install -m 0644 "$artifact" "$ARGUS_MODELS_DIR/"
 done
 docker compose up --build --wait
 ```
 
-Staging gives the non-root container user read access to the model copies. Compose mounts those copies read-only and stores model lifecycle decisions in the `netra-data` volume. The API runs one worker. Capture sessions and their evidence expire on restart. Export any results you need while the session is active.
+Staging gives the non-root container user read access to the model copies. Compose mounts those copies read-only and stores model lifecycle decisions in the `argus-data` volume. The API runs one worker. Capture sessions and their evidence expire on restart. Export any results you need while the session is active.
 
 | Endpoint | Use |
 | --- | --- |
@@ -158,17 +158,17 @@ Use the response’s `X-Request-ID` to find its structured request record in `do
 GitHub Actions runs the backend and frontend checks, starts Compose with synthetic models, drives the dashboard in headless Chrome, submits a bounded batch of concurrent captures, and verifies recovery after a restart. The synthetic fixture contains eight flows over three recorded UTC minutes. It is for deployment testing. Use a dedicated Compose project to reproduce the checks locally with Python 3.13, Node 22, Docker Compose v2, and Chrome.
 
 ```bash
-netra_smoke_dir="$(mktemp -d)"
+argus_smoke_dir="$(mktemp -d)"
 python -m pip install -r requirements-runtime.txt
-python scripts/deployment_smoke.py fixture "$netra_smoke_dir"
-export NETRA_MODELS_DIR="$netra_smoke_dir/models"
-export NETRA_PORT=18000
-docker compose -p netra-smoke up --build --wait
-node scripts/browser_smoke.mjs --url http://127.0.0.1:18000 --capture "$netra_smoke_dir/capture.csv"
-python scripts/deployment_smoke.py load --url http://127.0.0.1:18000 --capture "$netra_smoke_dir/capture.csv" --session-file "$netra_smoke_dir/session.json"
-docker compose -p netra-smoke restart app
-python scripts/deployment_smoke.py recover --url http://127.0.0.1:18000 --capture "$netra_smoke_dir/capture.csv" --session-file "$netra_smoke_dir/session.json"
-docker compose -p netra-smoke down --volumes
+python scripts/deployment_smoke.py fixture "$argus_smoke_dir"
+export ARGUS_MODELS_DIR="$argus_smoke_dir/models"
+export ARGUS_PORT=18000
+docker compose -p argus-smoke up --build --wait
+node scripts/browser_smoke.mjs --url http://127.0.0.1:18000 --capture "$argus_smoke_dir/capture.csv"
+python scripts/deployment_smoke.py load --url http://127.0.0.1:18000 --capture "$argus_smoke_dir/capture.csv" --session-file "$argus_smoke_dir/session.json"
+docker compose -p argus-smoke restart app
+python scripts/deployment_smoke.py recover --url http://127.0.0.1:18000 --capture "$argus_smoke_dir/capture.csv" --session-file "$argus_smoke_dir/session.json"
+docker compose -p argus-smoke down --volumes
 ```
 
 Chrome checks the upload, analyst evidence, keyboard focus and accessible names, replay, reduced motion, and mobile layout. The load check verifies that accepted jobs finish and publishes a count of requests the queue turned away with HTTP 429. Recovery checks that an old capture session is rejected and a fresh upload can reach replay again.
@@ -213,17 +213,17 @@ The **Integrations** tab imports finalized CIC-compatible CSV snapshots from an 
 To enable the local integration on macOS, run this from the repository root in the backend terminal. The generated operator key is copied to the clipboard for the dashboard’s **Operator token** field.
 
 ```bash
-mkdir -p ~/netra-integrations/feed ~/netra-integrations/outbox
-export NETRA_FLOW_FEED_DIR=~/netra-integrations/feed
-export NETRA_SIEM_OUTBOX_DIR=~/netra-integrations/outbox
-export NETRA_INTEGRATION_TOKEN="$(python3.13 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-printf '%s' "$NETRA_INTEGRATION_TOKEN" | pbcopy
+mkdir -p ~/argus-integrations/feed ~/argus-integrations/outbox
+export ARGUS_FLOW_FEED_DIR=~/argus-integrations/feed
+export ARGUS_SIEM_OUTBOX_DIR=~/argus-integrations/outbox
+export ARGUS_INTEGRATION_TOKEN="$(python3.13 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+printf '%s' "$ARGUS_INTEGRATION_TOKEN" | pbcopy
 python3.13 -m uvicorn api:app --reload --port 8000
 ```
 
 Put a finished flow CSV in the feed directory. In **Integrations**, enter the operator key, click **Load snapshots**, and choose **Import**. The result opens in **Captures** after the job is accepted. Refreshing the snapshot list discovers newly published files.
 
-An analysis owner can use **Download redacted NDJSON** on a completed job. **Publish to SIEM outbox** uses the operator key and writes a completed `netra-*.ndjson` file for a local SIEM collector. Give the collector read access and keep published files in the outbox so repeat publishes return the same receipt. Publication retries transient filesystem errors up to three attempts.
+An analysis owner can use **Download redacted NDJSON** on a completed job. **Publish to SIEM outbox** uses the operator key and writes a completed `argus-*.ndjson` file for a local SIEM collector. Give the collector read access and keep published files in the outbox so repeat publishes return the same receipt. Publication retries transient filesystem errors up to three attempts.
 
 Each JSON line contains one incident with a schema version, opaque event ID, kind, member-flow and signal counts, and an optional UTC minute. A collector can use `event_id` for deduplication. The operator key authorizes feed browsing, feed imports, and outbox publication. The browser’s private analysis session authorizes access to that analysis’s findings.
 
@@ -233,7 +233,7 @@ Open **Model lifecycle** after analyzing a capture. **Capture monitoring** shows
 
 To evaluate a candidate, start the backend with the operator key described above. In **Model lifecycle**, enter it and click **Load operator controls**. Choose one of the installed Random Forest artifacts, enter your reason, and click **Save shadow selection**. Analyze a fresh capture to compare the two forests on the same flows. The report shows class and alert disagreements, and labeled inputs also show recall and false-alert rates for each forest. The active model supplies the live findings.
 
-Use **Promote shadow model** or **Roll back active model** with a reason to change the live model. The registry records each revision with UTC time, reason, and before-and-after artifact fingerprints. The chosen model and history persist in `models/lifecycle-v1.json` by default. Set `NETRA_MODEL_LIFECYCLE_STATE` before starting the backend to use a separate registry. Each capture keeps the model revision selected when its flow analysis starts. To recover a shadow whose saved file becomes unavailable, clear or reselect it in the operator controls.
+Use **Promote shadow model** or **Roll back active model** with a reason to change the live model. The registry records each revision with UTC time, reason, and before-and-after artifact fingerprints. The chosen model and history persist in `models/lifecycle-v1.json` by default. Set `ARGUS_MODEL_LIFECYCLE_STATE` before starting the backend to use a separate registry. Each capture keeps the model revision selected when its flow analysis starts. To recover a shadow whose saved file becomes unavailable, clear or reselect it in the operator controls.
 
 ## Background analysis jobs
 
@@ -267,10 +267,10 @@ Run evaluation scripts only after placing the required CIC-IDS2017 files in the 
 From the repository root, run the benchmark in a Python 3.13 environment. The benchmark uses the bundled sample and fits its own reference model.
 
 ```bash
-python3.13 -m venv /tmp/netra-benchmark-venv
-source /tmp/netra-benchmark-venv/bin/activate
+python3.13 -m venv /tmp/argus-benchmark-venv
+source /tmp/argus-benchmark-venv/bin/activate
 python -m pip install -r requirements-benchmark.txt
-python -m src.benchmark_captures --verify --output /tmp/netra-benchmark.json
+python -m src.benchmark_captures --verify --output /tmp/argus-benchmark.json
 ```
 
 The dataset and split manifest fixes the dataset checksum, ordered input features, and capture assignments. The seeded Random Forest and its median imputer fit on 93,323 flows from six captures. Every sampled flow from the DDoS and PortScan captures is held out. The CLI exits with an error if the run differs from the reference. [Dataset manifest](benchmarks/cicids2017-v1.json) · [Reference JSON](benchmarks/cicids2017-v1.reference.json)
@@ -300,7 +300,7 @@ All three models fit on the same six training captures and predict benign or att
 Use the Python 3.13 environment above to retrain all three models and verify the graph data. Results were reproduced on Apple silicon. A different numerical library or platform can change the exact results. [Comparison JSON](frontend/public/benchmarks/cicids2017-model-comparison-v1.reference.json)
 
 ```bash
-python -m src.compare_benchmark_models --verify --output /tmp/netra-model-comparison.json
+python -m src.compare_benchmark_models --verify --output /tmp/argus-model-comparison.json
 ```
 
 ### Compare models on an uploaded capture
@@ -312,7 +312,7 @@ On a fresh setup, build the fitted comparison bundle once with the Python 3.13 b
 ```bash
 python -m src.compare_benchmark_models \
   --save-models models/capture_model_comparison_v1.joblib \
-  --output /tmp/netra-model-comparison.json
+  --output /tmp/argus-model-comparison.json
 ```
 
 ## Inspect the detection policy
@@ -346,16 +346,16 @@ Reproduce this development measurement with the same model artifacts and local c
 ```bash
 python3.13 -m src.evaluate_detection_policy \
   data/raw/Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv \
-  --output /tmp/netra-policy-evaluation.json
+  --output /tmp/argus-policy-evaluation.json
 ```
 
 ## Independent release validation
 
-The NetraIDS 2.2.0 release candidate freezes the application source, dependency files, container base-image digests, and the trusted model inventory by SHA-256. The manifest identifies the actual working-tree bytes, including pre-existing uncommitted changes at the freeze. The source archive includes this manifest. Obtain the matching model artifacts separately from your trusted model store. [Release evidence](release/README.md) · [Operator guide and reproducible demo](docs/operator-guide.md)
+The ArgusIDS 2.2.0 release candidate freezes the application source, dependency files, container base-image digests, and the trusted model inventory by SHA-256. The manifest identifies the actual working-tree bytes, including pre-existing uncommitted changes at the freeze. The source archive includes this manifest. Obtain the matching model artifacts separately from your trusted model store. [Release evidence](release/README.md) · [Operator guide and reproducible demo](docs/operator-guide.md)
 
 The independent evaluation uses the publisher’s full ASEADOS-SDN-IoT flow CSV. University College Dublin collected it on a separate SDN-IoT testbed. The report measures binary attack-vs-benign decisions at the frozen thresholds and reports held-out flow-level accuracy, recall, false alerts, confusion counts, and 95% Wilson intervals. The CSV merges several original captures without retaining a capture identifier. The measured results cover the learned signals. The deployment check separately uploads a deterministic slice and verifies model and policy fingerprints and replay through the managed API. [Pinned dataset and method](benchmarks/independent-release-v1.json) · [Publisher documentation](https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt)
 
-To reproduce the results on the recorded native runtime, extract the frozen source archive into an empty directory and run the commands below from that directory. Copy the accompanying `independent-evaluation.json` into its `release/` directory and provide the matching trusted artifacts in `models/`. If the artifacts live elsewhere, use `--models-dir /absolute/path/to/models` for the verification command and set `NETRA_MODEL_DIR` to that path for the evaluation command. Create a Python 3.13.3 environment with the archive's `requirements-runtime.txt`. Download the CSV from the publisher and keep it outside the source tree. The evaluator checks its exact size and SHA-256 before scoring.
+To reproduce the results on the recorded native runtime, extract the frozen source archive into an empty directory and run the commands below from that directory. Copy the accompanying `independent-evaluation.json` into its `release/` directory and provide the matching trusted artifacts in `models/`. If the artifacts live elsewhere, use `--models-dir /absolute/path/to/models` for the verification command and set `ARGUS_MODEL_DIR` to that path for the evaluation command. Create a Python 3.13.3 environment with the archive's `requirements-runtime.txt`. Download the CSV from the publisher and keep it outside the source tree. The evaluator checks its exact size and SHA-256 before scoring.
 
 ```bash
 python3.13 scripts/freeze_release.py verify --manifest release/manifest.json --models-dir models

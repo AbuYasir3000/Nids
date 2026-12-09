@@ -116,7 +116,7 @@ function setupFailure(reason, snapshot) {
 }
 
 export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
-  const storageKey = `netra-analysis-session:${apiUrl}`;
+  const storageKey = `argus-analysis-session:${apiUrl}`;
   const [initial] = useState(() => loadSession(storageKey));
   const sessionRef = useRef(initial);
   const [token, setToken] = useState(initial?.token);
@@ -334,7 +334,7 @@ export default function useAnalysisJobs({ apiUrl, readResponse, onComplete }) {
           signal: controller.signal,
           headers: {
             ...bearer(session.token),
-            ...(operatorToken && { "X-Netra-Integration-Token": operatorToken }),
+            ...(operatorToken && { "X-Argus-Integration-Token": operatorToken }),
           },
         }, readResponse);
       }

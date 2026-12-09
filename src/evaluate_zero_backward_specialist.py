@@ -203,7 +203,7 @@ def threshold_table(y_true, scores, group_name):
 
 def main():
     print("=" * 70)
-    print("SENTINELAI - ZERO-BACKWARD AND PROBABILITY EXPERIMENT")
+    print("ARGUSIDS - ZERO-BACKWARD AND PROBABILITY EXPERIMENT")
     print("Production models will not be changed.")
     print("=" * 70)
 

@@ -282,7 +282,7 @@ def build_corpus(raw_dir, output_dir, *, plan_path=DEFAULT_PLAN, chunk_size=50_0
     baseline = inventory["baseline"]["deployed_forest"]["fit_rows"]
     target = inventory["baseline"]["target"]
     output_dir.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(prefix=".netra-corpus-", dir=output_dir.parent) as staging:
+    with TemporaryDirectory(prefix=".argus-corpus-", dir=output_dir.parent) as staging:
         staged = Path(staging) / "corpus"
         staged.mkdir()
         db = sqlite3.connect(Path(staging) / "corpus.sqlite")

@@ -1,4 +1,4 @@
-# NetraIDS Phase 14 dataset inventory
+# ArgusIDS Phase 14 dataset inventory
 
 The first expansion candidate is the processed CSE-CIC-IDS2018 flow CSV collection. CIC-IDS2017 anchors the development baseline. CIC-UNSW-NB15 provides a candidate from a different recording program, and CIC-DDoS2019 can supplement underrepresented classes. Reserve TRUST Lab for the full-feature external evaluation and HIKARI-2021 and CTU-13 for a separately trained common-feature evaluation. The structured inventory records versions, roles, acquisition paths, terms, schemas, and reasons for each selection. Publisher metadata was reviewed on November 25, 2026. [Versioned inventory](../benchmarks/dataset-inventory-v1.json)
 
@@ -55,16 +55,16 @@ python3.13 -m src.dataset_inventory --baseline-model models/random_forest_v3.job
 For the first Phase 15 compatibility pass, the AWS registry provides anonymous access to the exact processed CSVs listed in the inventory. The smallest listed object is `Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv` at 107,842,858 bytes. Use the exact key, including publisher capitalization and spelling. The full processed set is about 6.89 GB before local copies and downstream outputs. [AWS access details](https://registry.opendata.aws/cse-cic-ids2018/)
 
 ```bash
-netra_source_dir="data/raw/cse-cic-ids2018"
-mkdir -p "$netra_source_dir"
+argus_source_dir="data/raw/cse-cic-ids2018"
+mkdir -p "$argus_source_dir"
 aws s3 cp --no-sign-request --region ca-central-1 \
   's3://cse-cic-ids2018/Processed Traffic Data for ML Algorithms/Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv' \
-  "$netra_source_dir/Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv"
-shasum -a 256 "$netra_source_dir/Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv"
+  "$argus_source_dir/Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv"
+shasum -a 256 "$argus_source_dir/Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv"
 ```
 
 For the other sources, use the publisher release and archive named in the inventory. CIC’s request forms could be located during this phase. Delivery of those archives and the external candidate CSVs remains unverified. For every acquired file, record the source URL or object key, acquisition date, version, archive member, exact byte count, and SHA-256. Compare to the listed metadata before adding it to the corpus build. [Acquisition records](../benchmarks/dataset-inventory-v1.json)
 
 ## Paper artifact contents and reuse
 
-The paper artifact can include publisher citations, acquisition instructions, verified digests, split manifests, aggregate scores, and original NetraIDS fixtures. CIC permits attributed redistribution for its collections and requires an AWS registry citation for CSE-CIC-IDS2018. TRUST Lab and ASEADOS-SDN-IoT specify CC BY 4.0. Keep derivative or version-specific archives with unresolved terms local, including CIC-UNSW-NB15, CIC-ToN-IoT, HIKARI-2021 v1.3.5, and UQ’s combined NetFlow deposit, until those terms are established. [CIC reuse FAQ](https://www.unb.ca/cic/datasets/) · [CSE-CIC-IDS2018 dataset terms](https://www.unb.ca/cic/datasets/ids-2018.html#License) · [TRUST Lab record](https://portalinvestigacion.upct.es/documentos/69821f20df011a1efbe63b28?lang=en_US) · [ASEADOS terms](https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt)
+The paper artifact can include publisher citations, acquisition instructions, verified digests, split manifests, aggregate scores, and original ArgusIDS fixtures. CIC permits attributed redistribution for its collections and requires an AWS registry citation for CSE-CIC-IDS2018. TRUST Lab and ASEADOS-SDN-IoT specify CC BY 4.0. Keep derivative or version-specific archives with unresolved terms local, including CIC-UNSW-NB15, CIC-ToN-IoT, HIKARI-2021 v1.3.5, and UQ’s combined NetFlow deposit, until those terms are established. [CIC reuse FAQ](https://www.unb.ca/cic/datasets/) · [CSE-CIC-IDS2018 dataset terms](https://www.unb.ca/cic/datasets/ids-2018.html#License) · [TRUST Lab record](https://portalinvestigacion.upct.es/documentos/69821f20df011a1efbe63b28?lang=en_US) · [ASEADOS terms](https://aseados.ucd-cs.ie/datasets/SDN-IoT/README.txt)

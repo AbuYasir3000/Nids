@@ -46,7 +46,7 @@ function downloadEvaluation(results) {
   const link = document.createElement("a");
   const analysisId = results.analysis_id?.slice(0, 8);
   link.href = url;
-  link.download = analysisId ? `netra-evaluation-${analysisId}.json` : "netra-evaluation.json";
+  link.download = analysisId ? `argus-evaluation-${analysisId}.json` : "argus-evaluation.json";
   document.body.append(link);
   link.click();
   link.remove();

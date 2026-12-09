@@ -1,9 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const NAME = 'netraids-live';
+const NAME = 'argusids-live';
 const PORT = 8000;
-const START_SCRIPT = '/vercel/sandbox/netraids/start.sh';
+const START_SCRIPT = '/vercel/sandbox/argusids/start.sh';
 const MAX_FORM_BYTES = 2048;
 const NO_STORE = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
 
@@ -18,14 +18,14 @@ function errorPage(status, message, extraHeaders = {}) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open NetraIDS</title>
+  <title>Open ArgusIDS</title>
   <link rel="stylesheet" href="/launcher.css">
 </head>
 <body>
   <main>
-    <h1>NetraIDS</h1>
+    <h1>ArgusIDS</h1>
     <p>${message}</p>
-    <a href="/">Back to NetraIDS</a>
+    <a href="/">Back to ArgusIDS</a>
   </main>
 </body>
 </html>`, {
@@ -57,16 +57,16 @@ export function createLaunchHandler({ getSandbox, checkReady = isReady, pause = 
     const sameOriginForm = origin === 'null' && fetchSite === 'same-origin';
     if ((fetchSite && fetchSite !== 'same-origin') ||
         (origin && origin !== new URL(request.url).origin && !sameOriginForm)) {
-      return errorPage(403, 'Open the analysis workspace from the NetraIDS launcher.');
+      return errorPage(403, 'Open the analysis workspace from the ArgusIDS launcher.');
     }
 
-    const accessKey = process.env.NETRA_HOST_ACCESS_KEY;
+    const accessKey = process.env.ARGUS_HOST_ACCESS_KEY;
     if (!accessKey) {
       return errorPage(503, 'The workspace launch key has not been configured.');
     }
     const contentType = request.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
     if (contentType !== 'application/x-www-form-urlencoded') {
-      return errorPage(415, 'Submit the access key using the NetraIDS launcher.');
+      return errorPage(415, 'Submit the access key using the ArgusIDS launcher.');
     }
     let form;
     try {
@@ -104,7 +104,7 @@ export function createLaunchHandler({ getSandbox, checkReady = isReady, pause = 
         headers: { ...NO_STORE, Location: new URL('/', ingress).href },
       });
     } catch (error) {
-      console.error('NetraIDS host launch failed', error instanceof Error ? error.name : 'UnknownError');
+      console.error('ArgusIDS host launch failed', error instanceof Error ? error.name : 'UnknownError');
       return errorPage(503, 'The analysis workspace is temporarily unavailable. Return to the launcher to retry.');
     }
   };

@@ -79,7 +79,7 @@ class ReplayApiTests(unittest.IsolatedAsyncioTestCase):
         summary = analysis["evidence_summary"]["replay"]
         self.assertEqual({key: replay[key] for key in summary}, summary)
         self.assertEqual(replay["schema_version"], 1)
-        self.assertEqual(replay["version"], "netra-capture-replay-v1")
+        self.assertEqual(replay["version"], "argus-capture-replay-v1")
         self.assertEqual(replay["total_windows"], 2)
         self.assertEqual(replay["timed_flows"], 5)
         self.assertEqual(replay["untimed_flows"], 1)

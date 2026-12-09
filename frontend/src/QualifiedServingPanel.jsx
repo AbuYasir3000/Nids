@@ -271,7 +271,7 @@ export default function QualifiedServingPanel({ apiBase, token, operatorTokenCon
 
     function fetchOperator(path = "", body) {
       return fetch(`${url}${path}`, {
-        headers: { "X-Netra-Integration-Token": token, ...(body && { "Content-Type": "application/json" }) },
+        headers: { "X-Argus-Integration-Token": token, ...(body && { "Content-Type": "application/json" }) },
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT)]),
         ...(body && { method: "POST", body: JSON.stringify(body) }),
       });

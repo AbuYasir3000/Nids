@@ -225,7 +225,7 @@ def print_metrics(name, y_true, y_pred):
 
 def main():
     print("=" * 65)
-    print("SENTINELAI - HELD-OUT DDOS MODEL EXPERIMENT")
+    print("ARGUSIDS - HELD-OUT DDOS MODEL EXPERIMENT")
     print("=" * 65)
     print("Production model files will not be changed.")
 

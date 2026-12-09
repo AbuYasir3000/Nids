@@ -63,7 +63,7 @@ def main():
             f"Held-out file not found: {held_out_path}"
         )
 
-    print("SENTINELAI FEATURE-DRIFT ANALYSIS")
+    print("ARGUSIDS FEATURE-DRIFT ANALYSIS")
     print("=" * 45)
 
     print("\nLoading held-out DDoS capture...")

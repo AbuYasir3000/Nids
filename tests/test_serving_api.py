@@ -17,7 +17,7 @@ from src.serving_registry import ServingRegistry
 from tests.capture_test_support import issue_job_session, submit_capture, wait_for_job
 
 
-_TOKEN = {"X-Netra-Integration-Token": "serving-test-key"}
+_TOKEN = {"X-Argus-Integration-Token": "serving-test-key"}
 _CANDIDATE = "linear_regression"
 _CSV = (
     "Flow Duration,Total Fwd Packets,Total Backward Packets,Total Length of Fwd Packets,"
@@ -65,7 +65,7 @@ class ServingApiTests(unittest.IsolatedAsyncioTestCase):
             "detector": self.legacy, "job_manager": manager, "capture_comparison": None,
             "research_comparison": ResearchComparison(ServingCatalog(), root / "missing-research-models"),
             "serving_registry": self.registry, "serving_error": None,
-            "INTEGRATION_TOKEN": _TOKEN["X-Netra-Integration-Token"],
+            "INTEGRATION_TOKEN": _TOKEN["X-Argus-Integration-Token"],
         }
         for name, value in settings.items():
             replacement = patch.object(api, name, value)

@@ -165,7 +165,7 @@ class EvidenceApiTests(unittest.IsolatedAsyncioTestCase):
         summary = analysis["evidence_summary"]["incidents"]
         self.assertEqual(summary["total"], 4)
         self.assertEqual(summary["flow_count"], 5)
-        self.assertEqual(summary["correlation_version"], "netra-incident-correlation-v1")
+        self.assertEqual(summary["correlation_version"], "argus-incident-correlation-v1")
 
         first_page = await self.read_evidence(analysis, "incidents", limit=1)
         incident = first_page["incidents"][0]

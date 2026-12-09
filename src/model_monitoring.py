@@ -15,7 +15,7 @@ from .flow_contract import PACKET_COUNT_FEATURES, normalize_flow_labels, normali
 
 
 DEFAULT_DRIFT_REFERENCE = Path(__file__).resolve().parents[1] / "benchmarks" / "capture-drift-v1.json"
-DRIFT_VERSION = "netra-capture-drift-v1"
+DRIFT_VERSION = "argus-capture-drift-v1"
 DRIFT_FEATURES = ("Flow Duration", "Flow Packets/s", *PACKET_COUNT_FEATURES)
 _QUANTILES = (0.25, 0.5, 0.75, 0.9, 0.99)
 _MAX_MODEL_VALUE = float(np.finfo(np.float32).max)

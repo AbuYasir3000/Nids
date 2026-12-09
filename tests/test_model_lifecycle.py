@@ -91,7 +91,7 @@ class ModelLifecycleTests(unittest.TestCase):
         self.assertEqual(error.exception.status_code, 503)
         self.assertIs(lifecycle.snapshot(), snapshot)
         self.assertEqual(self.state_path.read_bytes(), contents)
-        self.assertEqual(list(self.model_dir.glob(".netra-lifecycle-*.tmp")), [])
+        self.assertEqual(list(self.model_dir.glob(".argus-lifecycle-*.tmp")), [])
 
     def test_replaced_shadow_does_not_promote_or_load_on_restart(self):
         lifecycle = self.lifecycle()

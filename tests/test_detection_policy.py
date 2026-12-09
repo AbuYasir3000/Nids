@@ -41,7 +41,7 @@ class DetectionPolicyTests(unittest.TestCase):
     def test_snapshot_matches_active_cutoffs_and_condition_boundaries(self):
         detector = loaded_detector()
         policy = policy_for(detector)
-        self.assertEqual(policy["version"], "netra-detection-policy-v1")
+        self.assertEqual(policy["version"], "argus-detection-policy-v1")
         expected_conditions = {
             "random_forest": [("!=", "BENIGN")],
             "binary_classifier": [(">", 0.83)],

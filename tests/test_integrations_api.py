@@ -14,7 +14,7 @@ from src.analysis_jobs import AnalysisJobManager
 from src.flow_feed import FlowFeedError
 
 
-_KEY = {"X-Netra-Integration-Token": "test-integration-key"}
+_KEY = {"X-Argus-Integration-Token": "test-integration-key"}
 _CSV = (
     "feature_a,Source IP,Destination IP,Destination Port,Timestamp,Flow ID\n"
     "1,192.0.2.10,198.51.100.20,443,2024-01-01T02:03:42Z,private-flow-id\n"
@@ -44,7 +44,7 @@ class IntegrationsApiTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(manager.close)
         values = {
             "job_manager": manager, "detector": _Detector(), "FLOW_FEED_DIR": self.feed,
-            "SIEM_OUTBOX_DIR": self.outbox, "INTEGRATION_TOKEN": _KEY["X-Netra-Integration-Token"],
+            "SIEM_OUTBOX_DIR": self.outbox, "INTEGRATION_TOKEN": _KEY["X-Argus-Integration-Token"],
         }
         for name, value in values.items():
             setting = patch.object(api, name, value)

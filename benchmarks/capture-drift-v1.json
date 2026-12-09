@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "version": "netra-capture-drift-v1",
+  "version": "argus-capture-drift-v1",
   "reference": {
     "dataset_version": "cicids2017-sample-v1",
     "split_version": "cicids2017-capture-split-v1",

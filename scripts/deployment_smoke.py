@@ -1,4 +1,4 @@
-"""Generate synthetic flows and verify a running NetraIDS deployment."""
+"""Generate synthetic flows and verify a running ArgusIDS deployment."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -185,7 +185,7 @@ def load(url, capture, requests, session_file=None):
     verify_replay(url, token, job_id)
     code, metrics = request(url, "/metrics")
     check(code == 200 and isinstance(metrics, str), f"Metrics returned HTTP {code} or an invalid body.")
-    prefix = 'netra_analysis_outcomes_total{state="completed"} '
+    prefix = 'argus_analysis_outcomes_total{state="completed"} '
     published = next((line.removeprefix(prefix) for line in metrics.splitlines() if line.startswith(prefix)), "0")
     check(int(published) >= len(completed), "Metrics did not track completed jobs.")
     wait_ready(url)

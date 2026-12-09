@@ -28,5 +28,5 @@ export function predictionDistribution(predictions) {
 
 export function comparisonFilename(report) {
   const label = String(report.population?.id ?? report.scope).replace(/[^a-z0-9-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 96);
-  return `netra-model-comparison-${label || "report"}.json`;
+  return `argus-model-comparison-${label || "report"}.json`;
 }

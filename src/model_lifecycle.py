@@ -13,7 +13,7 @@ import tempfile
 from threading import RLock
 
 
-MODEL_LIFECYCLE_VERSION = "netra-model-lifecycle-v1"
+MODEL_LIFECYCLE_VERSION = "argus-model-lifecycle-v1"
 _ARTIFACTS = (
     "random_forest.joblib",
     "random_forest_v2.joblib",
@@ -237,7 +237,7 @@ class ModelLifecycle:
             self._state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
                 mode="w", encoding="utf-8", dir=self._state_path.parent,
-                prefix=".netra-lifecycle-", suffix=".tmp", delete=False,
+                prefix=".argus-lifecycle-", suffix=".tmp", delete=False,
             ) as output:
                 staged = Path(output.name)
                 json.dump(state, output, indent=2, ensure_ascii=False, allow_nan=False)

@@ -23,7 +23,7 @@ except ImportError:
     )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-MODEL_DIR = Path(os.getenv("NETRA_MODEL_DIR") or PROJECT_ROOT / "models").expanduser()
+MODEL_DIR = Path(os.getenv("ARGUS_MODEL_DIR") or PROJECT_ROOT / "models").expanduser()
 
 # Prefer the newest retrained Random Forest when present: v3 (adds UDPLag), then
 # v2 (adds a scan capture), then the original. Delete or rename the v3/v2 files

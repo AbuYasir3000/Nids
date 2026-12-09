@@ -2,7 +2,7 @@
 
 Schema 1 emits one JSON line per incident with an opaque event ID, kind,
 member-flow count, recognized signal counts, and optional UTC minute. The
-collector reads completed ``netra-*.ndjson`` files from an append-only outbox.
+collector reads completed ``argus-*.ndjson`` files from an append-only outbox.
 """
 
 from contextlib import closing, suppress
@@ -21,7 +21,7 @@ import time
 
 
 _SCHEMA_VERSION = 1
-_EVENT_TYPE = "netra.incident"
+_EVENT_TYPE = "argus.incident"
 _KINDS = frozenset({"behavioral", "model_window", "single_flow"})
 _SIGNALS = ("known", "binary", "anomaly", "source", "multiport", "target", "primary")
 _HEX_SHA256 = re.compile(r"[a-fA-F0-9]{64}")
@@ -100,7 +100,7 @@ def _record(namespace, sequence, body):
 
 def build_siem_export(path, *, capture_sha256, policy_sha256):
     """Build deterministic JSON Lines from immutable summaries in analysis order."""
-    namespace = b"netra-siem-incident-v1\x00" + _digest_bytes(capture_sha256) + _digest_bytes(policy_sha256)
+    namespace = b"argus-siem-incident-v1\x00" + _digest_bytes(capture_sha256) + _digest_bytes(policy_sha256)
     path = Path(path).resolve()
     content = bytearray()
     record_count = 0
@@ -152,7 +152,7 @@ def _publish_once(root, target, export):
 
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(mode="wb", dir=root, prefix=".netra-export-", suffix=".tmp", delete=False) as staged:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=root, prefix=".argus-export-", suffix=".tmp", delete=False) as staged:
             temporary = Path(staged.name)
             staged.write(export.content)
             staged.flush()
@@ -192,7 +192,7 @@ def publish_siem_export(root, export):
     except (OSError, RuntimeError) as exc:
         raise SiemExportError(503, "The SIEM outbox is unavailable.") from exc
 
-    filename = f"netra-{export.export_id}.ndjson"
+    filename = f"argus-{export.export_id}.ndjson"
     target = root / filename
     for attempt in range(_MAX_ATTEMPTS):
         try:

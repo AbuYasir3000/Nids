@@ -24,7 +24,7 @@ else:
     )
 
 
-DETECTION_POLICY_VERSION = "netra-detection-policy-v1"
+DETECTION_POLICY_VERSION = "argus-detection-policy-v1"
 
 
 def _finite_number(value):

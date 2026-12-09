@@ -1,4 +1,4 @@
-# NetraIDS shared flow contract
+# ArgusIDS shared flow contract
 
 Phase 15 defines `netraids-shared-cic-flow-v1` for the multi-source training study. The initial adapters cover the original CIC-IDS2017 full-flow CSVs and the publisher’s processed CSE-CIC-IDS2018 CSVs. They emit the same ordered feature columns and record the original source and recording day for every eligible row. The dashboard's historical 80-feature artifacts use their existing, separately versioned extraction and inference contract. [Machine-readable contract](../benchmarks/shared-flow-contract-v1.json) · [Selected sources](dataset-inventory.md)
 

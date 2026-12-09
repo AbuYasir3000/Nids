@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 
-% Keep NetraIDS_Slide_7_Incident_Evidence.png beside this source
+% Keep ArgusIDS_Slide_7_Incident_Evidence.png beside this source
 % to include the local demo screenshot when compiling the report.
 \usepackage[margin=22mm]{geometry}
 \usepackage{booktabs}
@@ -8,10 +8,10 @@
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
 
-\definecolor{NetraBlue}{HTML}{006AAE}
-\definecolor{NetraNavy}{HTML}{15283D}
+\definecolor{ArgusBlue}{HTML}{006AAE}
+\definecolor{ArgusNavy}{HTML}{15283D}
 \hypersetup{
-  pdftitle={NetraIDS - Project Progress Write-up},
+  pdftitle={ArgusIDS - Project Progress Write-up},
   pdfauthor={Group 13, Techno Main Salt Lake}
 }
 \setlength{\parindent}{0pt}
@@ -27,10 +27,10 @@
 Department of Computer Science and Engineering (Cyber Security)
 
 \vspace{9mm}
-{\color{NetraBlue}\rule{\linewidth}{1.2pt}}
+{\color{ArgusBlue}\rule{\linewidth}{1.2pt}}
 
 \vspace{4mm}
-{\color{NetraNavy}\Huge\bfseries NetraIDS\par}
+{\color{ArgusNavy}\Huge\bfseries ArgusIDS\par}
 \vspace{2mm}
 {\LARGE Hybrid Network Intrusion Detection and Evidence Review\par}
 \vspace{2mm}
@@ -56,7 +56,7 @@ Piyush Prasad & 13031723036 \\
 \vspace{5mm}
 {\large\bfseries Project in brief}
 
-NetraIDS is a working prototype for investigating recorded network traffic. A user uploads a packet capture or a compatible table of network flows. The system analyzes the traffic and presents findings in a browser. An analyst can open an incident, see why the system grouped the flows, inspect the individual records, and revisit the minute in which they were observed.
+ArgusIDS is a working prototype for investigating recorded network traffic. A user uploads a packet capture or a compatible table of network flows. The system analyzes the traffic and presents findings in a browser. An analyst can open an incident, see why the system grouped the flows, inspect the individual records, and revisit the minute in which they were observed.
 
 The project combines a React frontend, a Python analysis service, and several machine learning models. We also built and tested a common procedure for comparing models. The research training set contains 900,000 flows drawn from two source collections. The existing detector remains in use while the newer models are studied.
 
@@ -68,7 +68,7 @@ The classroom demo focuses on the frontend. This write-up also explains the serv
 \newpage
 \section{Problem and objectives}
 
-A network recording can contain thousands of communication records. A list of alerts can tell an analyst where to start, but investigating an alert also requires knowing \emph{which records contributed, why they were grouped, and when they occurred}. NetraIDS links these details so the analyst can follow the evidence from the summary to the original flow record.
+A network recording can contain thousands of communication records. A list of alerts can tell an analyst where to start, but investigating an alert also requires knowing \emph{which records contributed, why they were grouped, and when they occurred}. ArgusIDS links these details so the analyst can follow the evidence from the summary to the original flow record.
 
 The project has three objectives. The first is to bring recorded traffic from different supported file types into one analysis workflow. The second is to make the findings easy to investigate. The third is to compare detection models using clearly defined data splits and measures that reflect missed attacks and false alerts.
 
@@ -103,11 +103,11 @@ The \textbf{React and Vite} frontend presents the workspace. The \textbf{Python 
   \item \textbf{Evaluation} shows the model comparison, decision thresholds, and the number of flows each result represents. When a capture has usable labels, the view also shows how the predictions compare with those labels.
 \end{itemize}
 
-\IfFileExists{NetraIDS_Slide_7_Incident_Evidence.png}{%
+\IfFileExists{ArgusIDS_Slide_7_Incident_Evidence.png}{%
   \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.98\linewidth]{NetraIDS_Slide_7_Incident_Evidence.png}
-    \caption{Incident detail from a local NetraIDS run. The grouping reason appears above the two linked flow records and their \textbf{Inspect} controls.}
+    \includegraphics[width=0.98\linewidth]{ArgusIDS_Slide_7_Incident_Evidence.png}
+    \caption{Incident detail from a local ArgusIDS run. The grouping reason appears above the two linked flow records and their \textbf{Inspect} controls.}
   \end{figure}
 }{}
 
@@ -218,7 +218,7 @@ The project runs locally and has a hosted Vercel demonstration with access-key s
 \newpage
 \section*{Where to check the project evidence}
 
-These files are in the NetraIDS project repository.
+These files are in the ArgusIDS project repository.
 
 \begin{center}
 \begin{tabular}{@{}p{0.39\linewidth}p{0.56\linewidth}@{}}

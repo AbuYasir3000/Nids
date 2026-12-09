@@ -100,16 +100,16 @@ def _configured_directory(name):
     return Path(value).expanduser() if value else None
 
 
-FLOW_FEED_DIR = _configured_directory("NETRA_FLOW_FEED_DIR")
-SIEM_OUTBOX_DIR = _configured_directory("NETRA_SIEM_OUTBOX_DIR")
-FRONTEND_DIR = _configured_directory("NETRA_FRONTEND_DIR")
-INTEGRATION_TOKEN = os.getenv("NETRA_INTEGRATION_TOKEN")
-MODEL_LIFECYCLE_PATH = Path(os.getenv("NETRA_MODEL_LIFECYCLE_STATE") or MODEL_DIR / "lifecycle-v1.json").expanduser()
-SERVING_BUNDLE_DIR = _configured_directory("NETRA_SERVING_BUNDLE_DIR")
-SERVING_STATE_PATH = _configured_directory("NETRA_SERVING_STATE") or MODEL_LIFECYCLE_PATH.with_name("serving-v1.json")
-RESEARCH_CANDIDATES_DIR = _configured_directory("NETRA_RESEARCH_CANDIDATES_DIR") or PROJECT_ROOT / "data/processed/netraids-candidates-v1"
+FLOW_FEED_DIR = _configured_directory("ARGUS_FLOW_FEED_DIR")
+SIEM_OUTBOX_DIR = _configured_directory("ARGUS_SIEM_OUTBOX_DIR")
+FRONTEND_DIR = _configured_directory("ARGUS_FRONTEND_DIR")
+INTEGRATION_TOKEN = os.getenv("ARGUS_INTEGRATION_TOKEN")
+MODEL_LIFECYCLE_PATH = Path(os.getenv("ARGUS_MODEL_LIFECYCLE_STATE") or MODEL_DIR / "lifecycle-v1.json").expanduser()
+SERVING_BUNDLE_DIR = _configured_directory("ARGUS_SERVING_BUNDLE_DIR")
+SERVING_STATE_PATH = _configured_directory("ARGUS_SERVING_STATE") or MODEL_LIFECYCLE_PATH.with_name("serving-v1.json")
+RESEARCH_CANDIDATES_DIR = _configured_directory("ARGUS_RESEARCH_CANDIDATES_DIR") or PROJECT_ROOT / "data/processed/netraids-candidates-v1"
 
-RESULTS_DIR = _configured_directory("NETRA_RESULTS_DIR") or Path(tempfile.gettempdir()) / "sentinelai_nids_results"
+RESULTS_DIR = _configured_directory("ARGUS_RESULTS_DIR") or Path(tempfile.gettempdir()) / "argusids_results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 logger = logging.getLogger(__name__)
 
@@ -123,7 +123,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(
-    title="NetraIDS API",
+    title="ArgusIDS API",
     description="Hybrid AI Network Intrusion Detection System — Random Forest, Isolation Forest & Behavioural Heuristics",
     version="2.2.0",
     lifespan=lifespan,
@@ -159,7 +159,7 @@ try:
         MODEL_LIFECYCLE_PATH, model_dir=MODEL_DIR, default_detector=initial_detector,
         loader=initial_detector.with_random_forest,
     )
-    print("NetraIDS models loaded successfully.")
+    print("ArgusIDS models loaded successfully.")
 except Exception as exc:
     detector_error = f"{type(exc).__name__}: {exc}"
     print(f"Model loading failed: {detector_error}")
@@ -222,7 +222,7 @@ def home():
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
     active, _, _ = _detector_snapshot()
     return {
-        "name": "NetraIDS API",
+        "name": "ArgusIDS API",
         "system": "Hybrid Network Intrusion Detection System",
         "status": "online",
         "version": "2.2.0",
@@ -1117,7 +1117,7 @@ def _require_job_detector():
 def _integration_access(request: Request):
     if not INTEGRATION_TOKEN:
         raise JobError(503, "The operator has not enabled integration access.")
-    supplied = request.headers.get("X-Netra-Integration-Token", "")
+    supplied = request.headers.get("X-Argus-Integration-Token", "")
     if len(supplied) > 512 or not hmac.compare_digest(supplied.encode(), INTEGRATION_TOKEN.encode()):
         raise JobError(403, "A valid integration operator key is required.")
 
@@ -1527,7 +1527,7 @@ def download_siem_findings(job_id: str, token: str = Depends(_job_token)):
         content=export.content,
         media_type="application/x-ndjson",
         headers={
-            "Content-Disposition": f'attachment; filename="netra-{export.export_id}.ndjson"',
+            "Content-Disposition": f'attachment; filename="argus-{export.export_id}.ndjson"',
             "Cache-Control": "no-store",
         },
     )
@@ -1561,7 +1561,7 @@ def download_job_result(job_id: str, token: str = Depends(_job_token)):
     lease = job_manager.result_file(token, job_id, ".csv")
     path = lease.__enter__()
     try:
-        return JobDownload(path, lease, f"netra_detection_results_{path.stem[:8]}.csv")
+        return JobDownload(path, lease, f"argus_detection_results_{path.stem[:8]}.csv")
     except BaseException:
         lease.__exit__(*sys.exc_info())
         raise

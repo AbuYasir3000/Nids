@@ -1,6 +1,6 @@
 # Phase 20 qualified model serving
 
-NetraIDS can package a research candidate at its Phase 18 cutoff and score compatible upload rows in shadow mode. The running detector remains the primary decision source. Phase 18 nominated zero candidates and Phase 19 scored zero independent rows, so promotion is blocked. The boosted-tree bundle below is a demonstration of serving parity using frozen development evidence. [Candidate catalog](model-candidates.md) · [Selection results](evaluation-protocol.md) · [Independent outcome](phase19-evaluation.md)
+ArgusIDS can package a research candidate at its Phase 18 cutoff and score compatible upload rows in shadow mode. The running detector remains the primary decision source. Phase 18 nominated zero candidates and Phase 19 scored zero independent rows, so promotion is blocked. The boosted-tree bundle below is a demonstration of serving parity using frozen development evidence. [Candidate catalog](model-candidates.md) · [Selection results](evaluation-protocol.md) · [Independent outcome](phase19-evaluation.md)
 
 ## Run a shadow comparison
 
@@ -8,12 +8,12 @@ From the repository root, use the project environment and the locally trained Ph
 
 ```zsh
 cd "$HOME/Desktop/hybrid-nids"
-"$HOME/.venvs/netraids/bin/python" -m src.serving_bundle --candidate boosted_trees
-export NETRA_SERVING_BUNDLE_DIR="$PWD/data/processed/netraids-serving-v1"
-"$HOME/.venvs/netraids/bin/python" -m uvicorn api:app --host 127.0.0.1 --port 8001 --workers 1
+"$HOME/.venvs/argusids/bin/python" -m src.serving_bundle --candidate boosted_trees
+export ARGUS_SERVING_BUNDLE_DIR="$PWD/data/processed/netraids-serving-v1"
+"$HOME/.venvs/argusids/bin/python" -m uvicorn api:app --host 127.0.0.1 --port 8001 --workers 1
 ```
 
-Run this in a second terminal when the frontend needs starting. The backend must have the same `NETRA_INTEGRATION_TOKEN` configured for the existing operator tools. Paste that token into **Model lifecycle** to load serving controls. The serving registry is saved to `serving-v1.json` alongside the legacy lifecycle registry. Set `NETRA_SERVING_STATE` to use a separate writable path. Each registry file belongs to one server process.
+Run this in a second terminal when the frontend needs starting. The backend must have the same `ARGUS_INTEGRATION_TOKEN` configured for the existing operator tools. Paste that token into **Model lifecycle** to load serving controls. The serving registry is saved to `serving-v1.json` alongside the legacy lifecycle registry. Set `ARGUS_SERVING_STATE` to use a separate writable path. Each registry file belongs to one server process.
 
 ```zsh
 cd "$HOME/Desktop/hybrid-nids"

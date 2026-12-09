@@ -71,7 +71,7 @@ function FeedPanel({ apiBase, configured, tokenRequired, token, busy, detectorRe
     setSubmitted(false);
     return action.run("list", async (signal) => {
       const response = await fetchIntegration(`${apiBase}/integrations/feeds`, signal, {
-        headers: { "X-Netra-Integration-Token": token },
+        headers: { "X-Argus-Integration-Token": token },
       });
       const data = await readResponse(response);
       if (signal.aborted) return;
@@ -92,7 +92,7 @@ function FeedPanel({ apiBase, configured, tokenRequired, token, busy, detectorRe
       <h2 id="feed-heading"><FolderInput size={20} aria-hidden="true" /> Read-only flow feed</h2>
       <p>Import a completed CSV snapshot into your private analysis queue. The source file stays in the feed directory.</p>
       {!configured ? (
-        <p className="integration-message">Configure <code>NETRA_FLOW_FEED_DIR</code> and <code>NETRA_INTEGRATION_TOKEN</code> on the backend to enable imports.</p>
+        <p className="integration-message">Configure <code>ARGUS_FLOW_FEED_DIR</code> and <code>ARGUS_INTEGRATION_TOKEN</code> on the backend to enable imports.</p>
       ) : <>
         <button className="export-csv-btn" type="button" onClick={loadSnapshots} disabled={!canLoad || Boolean(action.pending)}>
           {action.pending === "list" ? "Loading snapshots…" : snapshots ? "Refresh snapshots" : "Load snapshots"}
@@ -133,7 +133,7 @@ function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuth
       const url = URL.createObjectURL(content);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `netra-siem-${results.job_id}.ndjson`;
+      link.download = `argus-siem-${results.job_id}.ndjson`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -146,7 +146,7 @@ function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuth
     return action.run("publish", async (signal) => {
       const response = await fetchIntegration(endpoint, signal, {
         method: "POST",
-        headers: { ...getAuthHeaders(), "X-Netra-Integration-Token": token },
+        headers: { ...getAuthHeaders(), "X-Argus-Integration-Token": token },
       });
       const data = await readResponse(response);
       if (!signal.aborted) setReceipt(data);
@@ -167,7 +167,7 @@ function SiemPanel({ apiBase, configured, tokenRequired, token, results, getAuth
             disabled={Boolean(action.pending) || (tokenRequired && !token)}>
             <Send size={15} aria-hidden="true" /> {action.pending === "publish" ? "Publishing…" : "Publish to SIEM outbox"}
           </button>
-        </> : <p className="integration-message">Set <code>NETRA_SIEM_OUTBOX_DIR</code> and <code>NETRA_INTEGRATION_TOKEN</code> on the backend to publish to a local collector.</p>}
+        </> : <p className="integration-message">Set <code>ARGUS_SIEM_OUTBOX_DIR</code> and <code>ARGUS_INTEGRATION_TOKEN</code> on the backend to publish to a local collector.</p>}
         {receipt && (
           <div className="integration-receipt" role="status">
             <strong>{receipt.status === "published" ? "Published to the outbox" : receipt.status === "duplicate" ? "Already published" : "No incidents to publish"}</strong>

@@ -49,7 +49,7 @@ def main():
     if not test_path.exists():
         raise FileNotFoundError(test_path)
 
-    print("SENTINELAI MISSED-DDOS ANALYSIS")
+    print("ARGUSIDS MISSED-DDOS ANALYSIS")
     print("=" * 45)
 
     # Load training captures, excluding the entire held-out DDoS file.

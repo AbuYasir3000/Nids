@@ -1,4 +1,4 @@
-# NetraIDS Phase 19 evaluation
+# ArgusIDS Phase 19 evaluation
 
 Phase 19 scored the seven Phase 17 artifacts and the registered training contrasts on the same **702,891 eligible CIC-IDS2017 flows**. All cutoffs were fixed before this scoring run. July 7 contributed three files from one previously studied recording day, so the results are development diagnostics. Phase 18 produced zero nominees and promotion remains pending. [Frozen protocol](evaluation-protocol.md) · [Experiment registration](../benchmarks/phase19-experiments-v1.json) · [Evaluation receipt](../benchmarks/phase19-evaluation-v1.reference.json)
 
@@ -43,13 +43,13 @@ RC1 remains historical context. Its published ASEADOS-SDN-IoT results use a diff
 Run from the repository root in the pinned Python 3.13 environment. Create a fresh directory for fitted arm files. The preparation step reads training and calibration inputs. The evaluation step verifies the pre-scoring lock before opening the development test. The reference comparison ignores only scoring time, which varies across runs.
 
 ```bash
-netra_phase19="$(mktemp -d /tmp/netra-phase19.XXXXXX)"
-VECLIB_MAXIMUM_THREADS=1 LOKY_MAX_CPU_COUNT=1 "$HOME/.venvs/netraids/bin/python" \
+argus_phase19="$(mktemp -d /tmp/argus-phase19.XXXXXX)"
+VECLIB_MAXIMUM_THREADS=1 LOKY_MAX_CPU_COUNT=1 "$HOME/.venvs/argusids/bin/python" \
   -m src.prepare_scaling_arms --corpus-dir data/processed/netraids-corpus-v1 \
-  --raw-dir data/raw --output-dir "$netra_phase19/arms" &&
-VECLIB_MAXIMUM_THREADS=1 LOKY_MAX_CPU_COUNT=1 "$HOME/.venvs/netraids/bin/python" \
+  --raw-dir data/raw --output-dir "$argus_phase19/arms" &&
+VECLIB_MAXIMUM_THREADS=1 LOKY_MAX_CPU_COUNT=1 "$HOME/.venvs/argusids/bin/python" \
   -m src.run_phase19_evaluation --corpus-dir data/processed/netraids-corpus-v1 \
-  --candidates-dir data/processed/netraids-candidates-v1 --arms-dir "$netra_phase19/arms" --verify
+  --candidates-dir data/processed/netraids-candidates-v1 --arms-dir "$argus_phase19/arms" --verify
 ```
 
 ## Confirm a qualified nominee on independent data
@@ -59,10 +59,10 @@ The independent runner checks the frozen nomination before opening the admission
 The research reviewer supplies the SHA-256 of an admission JSON that binds the reserved testbed to the selection, protocol, and feature contract. The receipt records the exact publisher source fingerprints, the normalized CSV's fingerprint and row count, the completed admission checks, and benign and attack counts per original recording. The normalized CSV uses the shared seven features plus `dataset_id`, `capture_id`, `capture_group`, `label`, `target`, and `source_row`. Each row retains its original capture identity, and every admitted row is scored at the frozen cutoff. [Admission checks and scorer](../src/independent_confirmation.py) · [Shared feature contract](shared-flow-contract.md)
 
 ```bash
-"$HOME/.venvs/netraids/bin/python" -m src.independent_confirmation \
-  --bundle-dir "$netra_bundle_dir" --admission "$netra_admission_json" \
-  --admission-sha256 "$netra_reviewed_admission_sha" --matrix "$netra_independent_matrix" \
-  --output "$netra_confirmation_receipt"
+"$HOME/.venvs/argusids/bin/python" -m src.independent_confirmation \
+  --bundle-dir "$argus_bundle_dir" --admission "$argus_admission_json" \
+  --admission-sha256 "$argus_reviewed_admission_sha" --matrix "$argus_independent_matrix" \
+  --output "$argus_confirmation_receipt"
 ```
 
 The output records pooled and per-recording metrics, ordered score fingerprints, and the capture-group qualification result for review. The serving registry only accepts evidence pinned by a reviewed release. The synthetic tests cover an eligible result, a missed recall floor, fingerprint mismatches, and inadequate recording support. [Promotion evaluation](../src/serving_qualification.py) · [Confirmation tests](../tests/test_independent_confirmation.py)

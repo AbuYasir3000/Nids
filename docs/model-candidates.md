@@ -1,4 +1,4 @@
-# NetraIDS Phase 17 model candidates
+# ArgusIDS Phase 17 model candidates
 
 Seven research candidates scored the same July 6 CIC-IDS2017 calibration recording of 458,527 flows, with 2,216 labeled attacks. The receipt records each model’s fit cohort, seed, feature order, preprocessing, artifact fingerprint, and ordered score fingerprint. [Phase 16 corpus](training-corpus.md) · [Candidate receipt](../benchmarks/model-candidates-v1.reference.json)
 

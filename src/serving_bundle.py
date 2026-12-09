@@ -189,7 +189,7 @@ class ServingCatalog:
             data = source.read(limit + 1)
         if len(data) != limit or _digest(data) != manifest["artifact"]["sha256"]:
             raise ValueError(f"Candidate artifact fingerprint mismatch for {candidate_id}.")
-        with TemporaryDirectory(prefix=".netra-bundle-", dir=self.directory) as staging:
+        with TemporaryDirectory(prefix=".argus-bundle-", dir=self.directory) as staging:
             staged = Path(staging) / candidate_id
             staged.mkdir()
             (staged / filename).write_bytes(data)

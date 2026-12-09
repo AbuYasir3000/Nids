@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -133,7 +133,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(summary["signals"]["random_forest"]["confusion_matrix"], [[1, 0], [0, 1]])
 
         policy = payload["detection_policy"]
-        self.assertEqual(policy["version"], "netra-detection-policy-v1")
+        self.assertEqual(policy["version"], "argus-detection-policy-v1")
         self.assertEqual(payload["analysis_manifest"]["policy"], {
             "version": policy["version"], "sha256": policy["sha256"],
         })
